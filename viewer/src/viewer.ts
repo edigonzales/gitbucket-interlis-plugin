@@ -252,8 +252,9 @@ class InterlisViewer extends HTMLElement {
       instance +
       '"></div><div class="ili-zoom btn-group">' +
       zoom("out", "−", t("zoomOut")) +
-      zoom("fit", t("fit"), t("fitDiagram")) +
+      zoom("reset-zoom", "100%", t("resetZoom")) +
       zoom("in", "+", t("zoomIn")) +
+      zoom("fit", t("fit"), t("fitDiagram")) +
       "</div></div>" +
       '<div class="ili-catalog"></div></div><aside class="ili-detail" hidden></aside></div>' +
       '<div class="ili-source" hidden></div><div class="ili-status" role="status">' +
@@ -610,6 +611,12 @@ class InterlisViewer extends HTMLElement {
       this.canvas = new DiagramCanvas(
         this.q(".interlis-canvas"),
         {
+          zoomChanged: (scale) => {
+            const reset = this.q('[data-action="reset-zoom"]');
+            const percent = Math.round(scale * 100) + "%";
+            reset.textContent = percent;
+            reset.setAttribute("aria-label", percent + " · " + this.t("resetZoom"));
+          },
           navigate: (id) => {
             const node = nodesForId(this.visible, id);
             const edge = this.doc?.edges.find((e) => e.id === id);
@@ -985,6 +992,9 @@ class InterlisViewer extends HTMLElement {
         return this.jump(this.anchor(id || this.selected));
       case "diagnostic":
         return this.jump(this.analysis?.diagnostics[Number(id)]);
+      case "reset-zoom":
+        if (this.canvas) return this.canvas.zoom(1 / this.canvas.getViewport().zoom);
+        break;
       case "fit":
         return this.canvas?.fit();
       case "in":

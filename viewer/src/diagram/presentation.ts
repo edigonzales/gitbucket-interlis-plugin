@@ -13,7 +13,7 @@ export function diagramFonts(element: HTMLElement) {
  return { title: '600 15px ' + ui, meta: '13px ' + ui, code: '13px ' + mono };
 }
 
-export interface PresentationLine {id:string;text:string;y:number;kind:string;}
+export interface PresentationLine {id:string;text:string;y:number;kind:string;detailStart:number;}
 /** Text is data throughout; wrapping never interprets an INTERLIS name. */
 export function wrap(text:string,width=68):string[] {
  const lines:string[]=[];for(const line of displayText(text).split(/\r?\n/)){const characters=Array.from(line);if(!characters.length)lines.push('');while(characters.length)lines.push(characters.splice(0,width).join(''));}return lines;
@@ -29,8 +29,18 @@ export function presentation(node:DiagramNodeDto|DiagramContainerDto,settings:{a
   if((settings?.attributeMode==='NONE'&&['ATTRIBUTES','ROLES'].includes(compartment.kind))||(compartment.kind==='ENUM_VALUES'&&node.kind!=='DOMAIN'&&settings?.showLocalEnumerationValues===false))continue;
   if(!compartment.members.length||(enumeration&&compartment.kind==='DETAILS'))continue;
   y+=10;
-  for(const member of compartment.members){if(member.inherited&&settings?.attributeMode==='OWN')continue;const text=member.label+(member.overridden?' (EXTENDED)':'')+(member.typeLabel?' : '+member.typeLabel:'')+(member.cardinality?' '+member.cardinality:'')+(member.inherited?' [inherited]':'');
-   for(const textLine of wrap(text)){lines.push({id:member.id,text:textLine,y,kind:compartment.kind});y+=codeStep;}
+  for(const member of compartment.members){
+   if(member.inherited&&settings?.attributeMode==='OWN')continue;
+   const name=member.label+(member.overridden?' (EXTENDED)':'');
+   const text=name+(member.typeLabel?' : '+member.typeLabel:'')+(member.cardinality?' '+member.cardinality:'')+(member.inherited?' [inherited]':'');
+   // Track the semantic boundary through wrapping, including supplementary characters.
+   let remaining=displayText(name).replace(/[\r\n]/g,'').length;
+   for(const textLine of wrap(text)){
+    const detailStart=Math.min(remaining,textLine.length);
+    lines.push({id:member.id,text:textLine,y,kind:compartment.kind,detailStart});
+    remaining-=detailStart;
+    y+=codeStep;
+   }
   }
  }
  const canvas = document.createElement('canvas').getContext('2d');

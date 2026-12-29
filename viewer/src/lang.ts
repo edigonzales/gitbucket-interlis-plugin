@@ -19,6 +19,7 @@ export const labels = {
   tree: ["Modellbaum", "Model tree", "Arborescence", "Albero dei modelli"],
   view: ["Ansicht", "View", "Vue", "Vista"],
   more: ["Weitere Aktionen", "More actions", "Autres actions", "Altre azioni"],
+  resetZoom: ["Zoom auf 100 % zurücksetzen", "Reset zoom to 100%", "Rétablir le zoom à 100 %", "Ripristina zoom al 100%"],
   zoomIn: ["Vergrössern", "Zoom in", "Agrandir", "Ingrandisci"],
   zoomOut: ["Verkleinern", "Zoom out", "Réduire", "Riduci"],
   fitDiagram: ["Diagramm einpassen", "Fit diagram", "Ajuster le diagramme", "Adatta diagramma"],

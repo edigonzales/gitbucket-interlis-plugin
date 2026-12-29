@@ -25,7 +25,7 @@ export const defaultInteractiveSettings:DiagramSettings=Object.freeze({...defaul
 export type DiagramStatus='EMPTY'|'LOADING'|'FRESH'|'PARTIAL'|'STALE'|'ERROR';
 export interface DiagramViewState {positions:Record<string,Point>;routes:Record<string,Point[]>;}
 interface HistoryFrame {geometry:DiagramViewState;pins:string[];manualNodes:string[];manualRoutes:string[];}
-export interface DiagramCallbacks {navigate:(id:string)=>void;status?:(status:DiagramStatus,message:string)=>void;changed?:(state:DiagramViewState)=>void;}
+export interface DiagramCallbacks {zoomChanged?:(scale:number)=>void;navigate:(id:string)=>void;status?:(status:DiagramStatus,message:string)=>void;changed?:(state:DiagramViewState)=>void;}
 const OBSERVER=Symbol('InterlisViewObserver'),LABELS=Symbol('InterlisLabelPlacement');
 interface NodeData {label:string;kind:string;canonicalName:string;titleLines:string[];stereotypes:string[];abstract:boolean;status:string;}
 
@@ -51,6 +51,7 @@ class InterlisMember extends SLabelImpl {
  static override readonly DEFAULT_FEATURES=[boundsFeature,selectFeature,hoverFeedbackFeature];
  elementId!:string;
  compartmentKind!:string;
+ detailStart!:number;
 }
 @injectable()
 class InterlisEdge extends SEdgeImpl {
@@ -61,12 +62,17 @@ class InterlisEdge extends SEdgeImpl {
 class InterlisNodeView extends ShapeView {
  render(node:Readonly<InterlisNode>,context:RenderingContext):VNode {
   const container=node.type==='node:container',data=node.data;
+  const header=headerSize(data.titleLines.length,data.stereotypes.length);
+  const width=node.size.width;
   return svg('g',{'class-interlis-node':true,'class-interlis-container':container,'class-selected':node.selected,
    'class-abstract':data.abstract,'data-element-id':node.id,'data-symbol-id':node.id,'data-kind':data.kind,'data-label':data.label,'data-canonical-name':data.canonicalName,'data-pinned':(node.root as InterlisGraph).pins.includes(node.id),
    'class-frame-hidden':container&&!(data.kind==='MODEL'?(node.root as InterlisGraph).filters.modelFrames:(node.root as InterlisGraph).filters.topicFrames),'class-deemphasized':data.abstract&&(node.root as InterlisGraph).settings.deemphasizeAbstractTypes},
    svg('title',{},displayText(data.canonicalName)),
    svg('rect',{width:node.size.width,height:node.size.height,rx:4,'class-interlis-frame':true}),
-   ...(!container&&node.children.length?[svg('path',{'class-ili-divider':true,d:'M0 '+(headerSize(data.titleLines.length,data.stereotypes.length))+' h'+node.size.width})]:[]),
+   ...(!container&&node.children.length?[
+    svg('path',{'class-ili-class-header':true,d:`M1 ${header} V6 Q1 1 6 1 H${width-6} Q${width-1} 1 ${width-1} 6 V${header} Z`}),
+    svg('path',{'class-ili-divider':true,d:'M0 '+header+' h'+width})
+   ]:[]),
    ...data.titleLines.map((line,index)=>svg('text',{x:12,y:22+index*titleStep,'class-interlis-title':true},line)),
    ...data.stereotypes.map((value,index)=>svg('text',{x:12,y:data.titleLines.length*titleStep+20+index*metaStep,
     'class-interlis-stereotype':true},'«'+value+'»')),
@@ -79,11 +85,17 @@ class InterlisContainerView extends InterlisNodeView { }
 @injectable()
 class InterlisMemberView extends ShapeView {
  render(member:Readonly<InterlisMember>):VNode {
-  return svg('text',{'class-interlis-member':true,'class-selected':member.selected,'data-element-id':member.elementId,'data-member-id':member.elementId,'data-compartment':member.compartmentKind,x:0,y:0},member.text);
+  const text=member.text,split=member.detailStart;
+  const content=split<text.length
+   ? [text.slice(0,split),svg('tspan',{'class-ili-member-type':true},text.slice(split))]
+   : [text];
+  return svg('text',{'class-interlis-member':true,'class-selected':member.selected,'data-element-id':member.elementId,'data-member-id':member.elementId,'data-compartment':member.compartmentKind,x:0,y:0},...content);
  }
 }
-function pointAt(points:Point[],fraction:number):Point {
- const lengths=points.slice(1).map((p,i)=>Math.hypot(p.x-points[i].x,p.y-points[i].y));let remaining=lengths.reduce((a,b)=>a+b,0)*fraction;
+function pointAt(points:Point[],fraction:number,maxEndDistance=Infinity):Point {
+ const lengths=points.slice(1).map((p,i)=>Math.hypot(p.x-points[i].x,p.y-points[i].y));
+ const total=lengths.reduce((a,b)=>a+b,0);
+ let remaining=fraction<=.5?Math.min(total*fraction,maxEndDistance):Math.max(total*fraction,total-maxEndDistance);
  for(let i=0;i<lengths.length;i++){if(remaining<=lengths[i]||i===lengths.length-1){const t=lengths[i]?remaining/lengths[i]:0;return {x:points[i].x+(points[i+1].x-points[i].x)*t,y:points[i].y+(points[i+1].y-points[i].y)*t};}remaining-=lengths[i];}return points[0]??{x:0,y:0};
 }
 function marker(at:Point,previous:Point,aggregation:string,inheritance=false):VNode[] {
@@ -93,19 +105,84 @@ function marker(at:Point,previous:Point,aggregation:string,inheritance=false):VN
   'class-interlis-marker':true,'class-composition':aggregation==='COMPOSITION','data-aggregation':aggregation,'data-inheritance':String(inheritance)})];
 }
 interface LabelBox {x:number;y:number;width:number;height:number;}
+function overlaps(a:LabelBox,b:LabelBox):boolean {
+ return a.x<b.x+b.width+4 && a.x+a.width+4>b.x && a.y<b.y+b.height+4 && a.y+a.height+4>b.y;
+}
+
+/** Work in graph coordinates so panning and zooming do not move labels.
+ * Share the same routed geometry between crossing gaps and text placement. */
 class LabelPlacement {
  private readonly boxes=new Map<string,LabelBox>();
+ private readonly obstacles:LabelBox[]=[];
+ private readonly segments:LabelBox[]=[];
  gaps?:Map<string,Point[]>;
- clear():void {this.boxes.clear();this.gaps=undefined;}
+ clear():void {
+  this.boxes.clear();
+  this.obstacles.length=this.segments.length=0;
+  this.gaps=undefined;
+ }
+ prepare(graph:InterlisGraph,routers:EdgeRouterRegistry):void {
+  if(this.gaps)return;
+  const routes=new Map<string,Point[]>();
+  for(const item of graph.index.all()){
+   if(item instanceof InterlisNode){
+    let {x,y}=item.position,parent=item.parent;
+    while(parent instanceof InterlisNode){
+     x+=parent.position.x;
+     y+=parent.position.y;
+     parent=parent.parent;
+    }
+    const height=item.type==='node:container'
+     ? headerSize(item.data.titleLines.length,item.data.stereotypes.length)
+     : item.size.height;
+    this.obstacles.push({x,y,width:item.size.width,height});
+   }else if(item instanceof InterlisEdge){
+    const route=routers.get(item.routerKind).route(item);
+    const points=graph.settings.edgeRouting==='SPLINES'?curveSamples(route):route;
+    routes.set(item.id,points);
+    for(let i=1;i<points.length;i++){
+     const a=points[i-1],b=points[i];
+     this.segments.push({
+      x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),
+      width:Math.abs(a.x-b.x),height:Math.abs(a.y-b.y)
+     });
+    }
+    // Reserve the triangle/diamond as well as its centre line.
+    const reserve=(p:Point)=>this.obstacles.push({x:p.x-12,y:p.y-12,width:24,height:24});
+    if(points.length && item.data.sourceEnd.aggregation!=='NONE')reserve(points[0]);
+    if(points.length && (item.data.targetEnd.aggregation!=='NONE'||item.data.kind==='INHERITANCE'))
+     reserve(points[points.length-1]);
+   }
+  }
+  this.gaps=graph.settings.edgeCrossingStyle==='GAPS'?crossingGaps(routes).gaps:new Map();
+ }
  place(edge:InterlisEdge,key:string,point:Point,text:string,offset:number):Point {
-  const overlaps=(a:LabelBox,b:LabelBox)=>a.x<b.x+b.width+4&&a.x+a.width+4>b.x&&a.y<b.y+b.height+4&&a.y+a.height+4>b.y;
-  const obstacles:LabelBox[]=[];
-  for(const element of edge.root.index.all())if(element instanceof InterlisNode){let x=element.position.x,y=element.position.y;let parent=element.parent;while(parent instanceof InterlisNode){x+=parent.position.x;y+=parent.position.y;parent=parent.parent;}obstacles.push({x,y,width:element.size.width,height:element.type==='node:container'?headerSize(element.data.titleLines.length,element.data.stereotypes.length):element.size.height});}
   const id=edge.id+':'+key,width=edgeWidth(text),height=codeStep;
+  const previous=this.boxes.get(id);
+  if(previous)return {x:previous.x+width/2,y:previous.y+height-5};
+  // Search locally on both sides of the anchor. Prefer a line crossing with
+  // a text halo over publishing a label on top of a class or another label.
+  const area={x:point.x-width-90,y:point.y-110,width:2*width+180,height:220};
+  const nearby=(box:LabelBox)=>overlaps(area,box);
+  const blocks=this.obstacles.filter(nearby);
+  for(const box of this.boxes.values())if(nearby(box))blocks.push(box);
+  const lines=this.segments.filter(nearby);
   let chosen={x:point.x-width/2,y:point.y+offset-height,width,height};
-  const shifts=[0,-22,22,-44,44,-66,66,-88,88,-110,110];let found=false;
-  for(const dx of [0,-40,40,-80,80,-140,140]){for(const dy of shifts){const candidate={x:point.x-width/2+dx,y:point.y+offset-height+dy,width,height};if(!obstacles.some(box=>overlaps(candidate,box))&&![...this.boxes].some(([other,box])=>other!==id&&overlaps(candidate,box))){chosen=candidate;found=true;break;}}if(found)break;}
-  this.boxes.set(id,chosen);return {x:chosen.x+width/2,y:chosen.y+height-5};
+  let best=Infinity;
+  const side=(key==='target'?-1:1)*(width/2+8);
+  for(const dx of [0,12,-12,side,-side,40,-40,80,-80]){
+   for(const dy of [offset,0,-8,8,-16,16,-32,32,-52,52,-76,76]){
+    const candidate={x:point.x+dx-width/2,y:point.y+dy-height/2,width,height};
+    // Long role names can sit right beside a vertical segment even though
+    // their centre is far away. Score the nearest end of their text instead.
+    const distance=Math.hypot(key==='association'?dx:Math.max(0,Math.abs(dx)-width/2),dy);
+    if(distance>=best || blocks.some(b=>overlaps(candidate,b)))continue;
+    const score=distance+(lines.some(b=>overlaps(candidate,b))?150:0);
+    if(score<best){best=score;chosen=candidate;}
+   }
+  }
+  this.boxes.set(id,chosen);
+  return {x:chosen.x+width/2,y:chosen.y+height-5};
  }
 }
 @injectable()
@@ -115,9 +192,9 @@ class InterlisEdgeView extends PolylineEdgeView {
  override renderLine(edge:InterlisEdge,route:Point[],context:RenderingContext,args?:Parameters<PolylineEdgeView['renderLine']>[3]):VNode {
   const line=super.renderLine(edge,route,context,args);line.data??={};line.data.attrs={...line.data.attrs,'vector-effect':'non-scaling-stroke',class:'interlis-edge-line',...((edge.root as InterlisGraph).settings.edgeRouting==='SPLINES'?{d:curvePath(route)}:{})};
   let mask:VNode|undefined;const settings=(edge.root as InterlisGraph).settings;
+  this.labels.prepare(edge.root as InterlisGraph,this.routers);
   if(settings.edgeCrossingStyle==='GAPS'){
-   if(!this.labels.gaps){const routes=new Map<string,Point[]>();for(const value of edge.root.index.all())if(value instanceof InterlisEdge){const points=this.routers.get(value.routerKind).route(value);routes.set(value.id,settings.edgeRouting==='SPLINES'?curveSamples(points):points);}this.labels.gaps=crossingGaps(routes).gaps;}
-   const gaps=this.labels.gaps.get(edge.id);if(gaps?.length){const id=svgId('gaps:'+edge.id),extent=settings.edgeRouting==='SPLINES'?curveEnvelope(route):route,xs=extent.map(p=>p.x),ys=extent.map(p=>p.y),x=Math.min(...xs)-40,y=Math.min(...ys)-40;line.data.attrs.mask='url(#'+id+')';mask=svg('defs',{},svg('mask',{id,maskUnits:'userSpaceOnUse',x,y,width:Math.max(...xs)-x+40,height:Math.max(...ys)-y+40},svg('rect',{x,y,width:Math.max(...xs)-x+40,height:Math.max(...ys)-y+40,fill:'white'}),...gaps.map(p=>svg('circle',{cx:p.x,cy:p.y,r:5,fill:'black'}))));}
+   const gaps=this.labels.gaps?.get(edge.id);if(gaps?.length){const id=svgId('gaps:'+edge.id),extent=settings.edgeRouting==='SPLINES'?curveEnvelope(route):route,xs=extent.map(p=>p.x),ys=extent.map(p=>p.y),x=Math.min(...xs)-40,y=Math.min(...ys)-40;line.data.attrs.mask='url(#'+id+')';mask=svg('defs',{},svg('mask',{id,maskUnits:'userSpaceOnUse',x,y,width:Math.max(...xs)-x+40,height:Math.max(...ys)-y+40},svg('rect',{x,y,width:Math.max(...xs)-x+40,height:Math.max(...ys)-y+40,fill:'white'}),...gaps.map(p=>svg('circle',{cx:p.x,cy:p.y,r:5,fill:'black'}))));}
   }
   return svg('g',{},...(mask?[mask]:[]),svg('path',{d:line.data.attrs['d'],'class-interlis-edge-hit':true,'vector-effect':'non-scaling-stroke'}),line);
  }
@@ -134,7 +211,8 @@ class InterlisEdgeView extends PolylineEdgeView {
    ...marker(route[0],route[1],data.sourceEnd.aggregation),
    ...marker(route[route.length-1],route[route.length-2],data.targetEnd.aggregation,data.kind==='INHERITANCE'),
    ...labels.filter(label=>label.value).map(label=>{
-    const point=this.labels.place(edge,label.key,pointAt(labelRoute,label.position),label.value,label.offset);
+    const anchor=pointAt(labelRoute,label.position,label.key==='association'?Infinity:24);
+    const point=this.labels.place(edge,label.key,anchor,label.value,label.offset);
     return svg('text',{x:point.x,y:point.y,'text-anchor':'middle',
      'class-interlis-edge-label':label.key==='association','class-interlis-end-label':label.key!=='association',
      'data-element-id':edge.id},label.value);
@@ -186,7 +264,7 @@ function build(document:DiagramDocumentDto,layout:LayoutDiagram,state:DiagramVie
   const position=state.positions[node.id]??{x:node.x-(parent?.x??0),y:node.y-(parent?.y??0)};
   const data:NodeData={label:value.label,canonicalName:value.canonicalName,kind:value.kind,titleLines:p.titleLines,stereotypes:p.stereotypes,abstract:'modifiers' in value&&!!value.modifiers?.includes('ABSTRACT'),status:'status' in value?value.status:'RESOLVED'};
   nodes.set(node.id,{type:isContainer?'node:container':'node:interlis',id:node.id,position:{...position},size:{width:node.width,height:node.height},data,
-   children:isContainer?[]:p.lines.map((line,index)=>({type:'label:member',id:line.id+':line:'+index,elementId:line.id,compartmentKind:line.kind,text:line.text,position:{x:12,y:line.y},size:{width:node.width-24,height:codeStep}}))} as SNode);
+   children:isContainer?[]:p.lines.map((line,index)=>({type:'label:member',id:line.id+':line:'+index,elementId:line.id,compartmentKind:line.kind,detailStart:line.detailStart,text:line.text,position:{x:12,y:line.y},size:{width:node.width-24,height:codeStep}}))} as SNode);
  }
  // Reconcile only presentation geometry. Stable identities preserve manual moves; new
  // siblings are placed without covering the retained view, and containers grow to fit.
@@ -249,11 +327,13 @@ export class DiagramCanvas {
   const viewer=document.createElement('div');viewer.id=element.id+'-viewer';viewer.className='interlis-viewer';element.append(viewer);
   loadDefaultModules(this.container,{exclude:[edgeEditModule,labelEditModule,labelEditUiModule]});
   const labels=new LabelPlacement();
+  let previousZoom=0;
   const observe=(root:SModelRootImpl)=>{
    labels.clear();
    if(this.closed||!(root instanceof InterlisGraph)||root.generation!==this.generation)return;this.root=root;
    if(root instanceof InterlisGraph){const nodes=[...root.index.all()].filter((e):e is InterlisNode=>e instanceof InterlisNode);if(nodes.length){const points=nodes.map(node=>{let x=node.position.x,y=node.position.y,parent=node.parent;while(parent instanceof InterlisNode){x+=parent.position.x;y+=parent.position.y;parent=parent.parent;}return {x,y,width:node.size.width,height:node.size.height};});const zoom=Math.max(.08,Math.min(4,root.zoom));root.zoom=zoom;root.scroll={x:Math.max(Math.min(...points.map(p=>p.x))-this.element.clientWidth/zoom+64/zoom,Math.min(Math.max(...points.map(p=>p.x+p.width))-64/zoom,root.scroll.x)),y:Math.max(Math.min(...points.map(p=>p.y))-this.element.clientHeight/zoom+64/zoom,Math.min(Math.max(...points.map(p=>p.y+p.height))-64/zoom,root.scroll.y))};}}
    for(const edge of root.index.all())if(edge instanceof InterlisEdge){const semantic=this.document?.edges.find(e=>e.id===edge.id);if(semantic&&(edge.sourceId!==semantic.source.elementId||edge.targetId!==semantic.target.elementId))throw new Error('Semantic endpoints changed');}
+   if(root.zoom!==previousZoom){previousZoom=root.zoom;callbacks.zoomChanged?.(root.zoom);}
    const visible=collectState(root);this.state={positions:{...this.state.positions,...visible.positions},routes:{...this.state.routes,...visible.routes}};this.revision++;callbacks.changed?.(this.getViewState());
   };
   this.container.load(new ContainerModule((bind,unbind,isBound,rebind)=>{

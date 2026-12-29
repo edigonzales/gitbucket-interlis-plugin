@@ -173,6 +173,11 @@ interlis-viewer .interlis-canvas .selected > .interlis-frame {
   fill: var(--selected);
   stroke-width: 2;
 }
+interlis-viewer .ili-zoom button[data-action="reset-zoom"] {
+  min-width: 62px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
 interlis-viewer .ili-zoom .btn {
   min-width: var(--ili-tool-height);
 }

@@ -34,10 +34,12 @@ export function exportSvg(element:HTMLElement,document:DiagramDocumentDto,settin
   const style=getComputedStyle(old[i]);next[i].removeAttribute('style');for(const name of paints){const value=style.getPropertyValue(name);if(value&&!/url\s*\(/i.test(value))next[i].style.setProperty(name,value);}
   for(const attribute of [...next[i].attributes])if(/^on/i.test(attribute.name))next[i].removeAttribute(attribute.name);
  }
- clone.querySelectorAll('[data-handle-kind],.interlis-edge-hit,script,foreignObject').forEach(e=>e.remove());
+ clone.querySelectorAll('[data-handle-kind],.interlis-edge-hit,.ili-class-header,script,foreignObject').forEach(e=>e.remove());
  const ids=new Map<string,string>();for(const e of [clone,...clone.querySelectorAll<SVGElement>('[id]')])if(e.id){const id=svgId(e.id);ids.set(e.id,id);e.id=id;}
  for(const e of [clone,...clone.querySelectorAll<SVGElement>('*')])for(const attr of [...e.attributes])if(attr.value.includes('url('))e.setAttribute(attr.name,attr.value.replace(/url\(["']?#([^\s"')]+)["']?\)/g,(_all,id:string)=>'url(#'+(ids.get(id)??id)+')'));
  clone.setAttribute('xmlns',svgNamespace);clone.setAttribute('width',String(width));clone.setAttribute('height',String(height));clone.setAttribute('viewBox',`${box.x} ${box.y} ${box.width} ${box.height}`);clone.setAttribute('role','img');clone.removeAttribute('tabindex');
+ // Flatten screen-only type highlighting before applying the print palette.
+ for(const text of clone.querySelectorAll('.interlis-member:has(.ili-member-type)'))text.textContent=text.textContent;
  // Selection belongs to the interactive canvas, never to the exported model.
  for (const el of clone.querySelectorAll<SVGElement>('.selected')) {
   el.classList.remove('selected');
@@ -48,6 +50,7 @@ export function exportSvg(element:HTMLElement,document:DiagramDocumentDto,settin
  }
  for(const frame of clone.querySelectorAll<SVGElement>('.interlis-frame')){
   const container=frame.parentElement?.classList.contains('interlis-container');
+  if(container)frame.style.strokeDasharray='4 4';
   Object.assign(frame.style,{fill:container?'none':'#f3f5f7',stroke:'#7c8793',strokeWidth:container?'1':'1.5'});
  }
  for(const text of clone.querySelectorAll<SVGElement>('text:not(.interlis-warning)'))text.style.fill='#24313d';

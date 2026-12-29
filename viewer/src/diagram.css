@@ -24,3 +24,12 @@ interlis-viewer .interlis-canvas .sprotty-graph{cursor:grab;touch-action:none;us
 interlis-viewer .interlis-canvas :is(.interlis-node:not(.interlis-container),.sprotty-edge){cursor:pointer}
 interlis-viewer .interlis-canvas.ili-panning,
 interlis-viewer .interlis-canvas.ili-panning *{cursor:grabbing}
+
+/* The themed viewer paints this extra header. Base and printed shapes stay flat. */
+interlis-viewer .interlis-canvas .ili-class-header { fill: none; pointer-events: none; }
+/* Keep the target wider than the ink at every zoom, also on selected edges. */
+interlis-viewer .interlis-canvas .sprotty-edge path.interlis-edge-hit {
+  stroke: transparent;
+  stroke-width: 14px;
+  pointer-events: stroke;
+}

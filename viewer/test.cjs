@@ -111,7 +111,7 @@ const { chromium } = require("@playwright/test"),
         el.getBoundingClientRect().height,
       ]);
       const zoomButtons = host.locator(".ili-zoom button");
-      assert.equal(await zoomButtons.count(), 3);
+      assert.equal(await zoomButtons.count(), 4);
       for (const button of await zoomButtons.all()) {
         const [font, line, height] = await metrics(button);
         assert.deepEqual([font, line, height], ["14px", "17.5px", 32]);
