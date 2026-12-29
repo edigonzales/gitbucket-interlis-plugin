@@ -1,0 +1,23 @@
+INTERLIS 2.4;
+MODEL Baumkataster (de) AT "https://example.org" VERSION "2026-12-24" =
+  TOPIC Bestand =
+    CLASS Objekt =
+      Identifikator : MANDATORY TEXT*80;
+    END Objekt;
+    /** Ein Baum im öffentlichen Raum. */
+    CLASS Baum EXTENDS Objekt =
+      Baumart : MANDATORY TEXT*100;
+      Hoehe : 0.0 .. 100.0;
+      Vitalitaet : (gut, mittel, schlecht);
+      MANDATORY CONSTRAINT Hoehe >= 0.0;
+    END Baum;
+    CLASS Kontrolle =
+      Datum : INTERLIS.XMLDate;
+      Befund : TEXT;
+    END Kontrolle;
+    ASSOCIATION BaumKontrolle =
+      baum -- {1} Baum;
+      kontrollen -- {0..*} Kontrolle;
+    END BaumKontrolle;
+  END Bestand;
+END Baumkataster.

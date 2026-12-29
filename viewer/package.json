@@ -1,0 +1,24 @@
+{
+  "name": "interlis-uml-viewer",
+  "private": true,
+  "scripts": {
+    "build": "node build.cjs",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "elkjs": "0.11.0",
+    "inversify": "6.1.3",
+    "prismjs": "1.30.0",
+    "reflect-metadata": "0.2.2",
+    "snabbdom": "3.5.1",
+    "sprotty": "1.4.0",
+    "sprotty-protocol": "1.4.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/prismjs": "1.26.6",
+    "esbuild": "0.25.12",
+    "typescript": "5.9.3"
+  }
+}

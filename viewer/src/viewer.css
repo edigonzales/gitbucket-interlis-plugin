@@ -1,0 +1,938 @@
+interlis-viewer,
+interlis-admin {
+  --paper: var(--gbm-surface, #fff);
+  --soft: var(--gbm-surface-subtle, #f3f5f7);
+  --ink: var(--gbm-text, #25313c);
+  --line: var(--gbm-border-subtle, #d9dfe5);
+  --blue: var(--gbm-selection-fg, #2b5c8a);
+  --selected: var(--gbm-selection-bg, #eaf1f8);
+  --gap: var(--gbm-space-2, 8px);
+  --mono: var(--gbm-font-code, monospace);
+  --diagram-canvas-fallback: var(--paper);
+  --diagram-text-fallback: var(--ink);
+  --diagram-surface-fallback: var(--soft);
+  --diagram-selection: var(--blue);
+  --diagram-warning: var(--gbm-warning-fg, #785300);
+  --diagram-error: var(--gbm-error-fg, #b42318);
+  display: block;
+  container-type: inline-size;
+  color: var(--ink);
+  background: var(--paper);
+  font: 14px/20px var(--gbm-font-ui, system-ui, sans-serif);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+interlis-viewer.ili-full {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  padding: 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+:is(interlis-viewer, interlis-admin) [hidden] {
+  display: none !important;
+}
+:is(interlis-viewer, interlis-admin) :is(button, input, select, textarea) {
+  font: inherit;
+  box-sizing: border-box;
+}
+:is(interlis-viewer, interlis-admin) :is(button, select) {
+  cursor: pointer;
+}
+:is(interlis-viewer, interlis-admin) :focus-visible {
+  outline: var(--gbm-focus-width, 3px) solid var(--gbm-focus-ring, #0b5fff);
+  outline-offset: var(--gbm-focus-offset, 2px);
+}
+interlis-viewer :is(.ili-head, .ili-tools, .ili-actions, .ili-options) {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+  flex-wrap: wrap;
+  padding: 8px 0;
+}
+interlis-viewer .ili-head {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+}
+interlis-viewer .ili-head ul.nav-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+interlis-viewer .ili-head ul.nav-tabs li {
+  max-width: 100%;
+  margin: 0;
+}
+interlis-viewer .ili-head ul.nav-tabs a {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  border: 0;
+  color: var(--ink);
+  font-size: var(--gbm-control-size, 14px);
+  font-weight: var(--gbm-weight-medium, 500);
+  line-height: 1.4;
+  padding: 10px var(--gbm-space-3, 12px);
+  text-decoration: none;
+}
+interlis-viewer .ili-head ul.nav-tabs li.active a {
+  color: var(--blue);
+  background: var(--selected);
+  box-shadow: inset 0 calc(-1 * var(--gbm-selection-width, 2px)) var(--blue);
+}
+interlis-viewer :is(.ili-tools, .ili-detail, .ili-catalog, .ili-zoom) {
+  --ili-tool-height: var(--gbm-control-compact-min-height, 32px);
+}
+interlis-viewer .ili-tools {
+  --ili-check-size: var(--gbm-choice-size, 16px);
+}
+interlis-viewer :is(.ili-detail, .ili-catalog, .ili-zoom) .btn,
+interlis-viewer .ili-tools :is(.btn, label, .ili-attrs) {
+  font-size: var(--gbm-control-size, 14px);
+  min-height: var(--ili-tool-height);
+}
+interlis-viewer :is(.ili-tools, .ili-detail, .ili-catalog, .ili-zoom) .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap);
+  font-weight: var(--gbm-weight-medium, 500);
+  line-height: 1.25;
+  padding: 5px 10px;
+}
+interlis-viewer .ili-options {
+  padding: 0;
+  gap: 12px;
+}
+interlis-viewer .ili-spacer {
+  flex: 1;
+}
+interlis-viewer .ili-options label,
+interlis-viewer .ili-images label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+  margin: 0;
+}
+interlis-viewer input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--blue);
+  margin: 0;
+}
+interlis-viewer .ili-tools .ili-attrs.form-control {
+  width: auto;
+  max-width: 100%;
+  height: var(--ili-tool-height);
+  font-weight: var(--gbm-weight-regular, 400);
+  padding-block: 5px;
+}
+interlis-viewer .ili-tools label:has(> .ili-attrs) {
+  font-weight: var(--gbm-weight-medium, 500);
+}
+/* Flex gap supplies the checkbox spacing instead of the theme's float indent. */
+interlis-viewer .ili-tools .ili-options label:has(> input) {
+  padding-left: 0;
+  gap: var(--gap);
+}
+interlis-viewer .ili-tools label > input[type="checkbox"] {
+  width: var(--ili-check-size);
+  height: var(--ili-check-size);
+  flex-shrink: 0;
+  margin: 0;
+}
+interlis-viewer .ili-stage {
+  display: flex;
+  min-height: 440px;
+  height: clamp(480px, 64vh, 850px);
+  border-block: 1px solid var(--line);
+}
+interlis-viewer.ili-full .ili-stage {
+  height: calc(100dvh - 185px);
+}
+interlis-viewer .ili-center {
+  flex: 1;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+}
+interlis-viewer .ili-map {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+interlis-viewer .ili-map .interlis-canvas {
+  background: var(--paper);
+}
+interlis-viewer .interlis-canvas .selected > .interlis-frame {
+  fill: var(--selected);
+  stroke-width: 2;
+}
+interlis-viewer .ili-zoom .btn {
+  min-width: var(--ili-tool-height);
+}
+interlis-viewer .ili-zoom {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  display: flex;
+  background: var(--paper);
+}
+interlis-viewer :is(.ili-tree, .ili-detail, .ili-catalog) {
+  padding: 12px;
+  overflow: auto;
+  min-width: 0;
+}
+interlis-viewer .ili-tree {
+  width: min(24%, 264px);
+  border-right: 1px solid var(--line);
+}
+interlis-viewer .ili-search {
+  position: relative;
+  margin-bottom: var(--gap);
+}
+interlis-viewer .ili-search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+interlis-viewer .ili-search button {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 44px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--blue);
+  font-size: 20px;
+}
+interlis-viewer .ili-search button:hover {
+  color: var(--ink);
+}
+interlis-viewer .ili-tree input.form-control {
+  width: 100%;
+  min-height: var(--gbm-control-min-height, 36px);
+  padding: 5px 44px 5px var(--gbm-space-3, 12px);
+  font-size: var(--gbm-input-size, 14px);
+  line-height: 1.4;
+  font-weight: var(--gbm-weight-regular, 400);
+}
+interlis-viewer :is(.ili-results button, .ili-ref) {
+  border: 0;
+  background: transparent;
+  text-align: left;
+  color: var(--blue);
+  display: block;
+  width: 100%;
+  white-space: normal;
+  padding: 6px;
+  overflow-wrap: anywhere;
+}
+interlis-viewer .ili-kind {
+  display: grid;
+  place-items: center;
+  flex: 0 0 18px;
+  height: 18px;
+  box-sizing: border-box;
+  margin-top: 1.5px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font: 600 11px/1 var(--gbm-font-ui, system-ui, sans-serif);
+}
+interlis-viewer .ili-hit small {
+  display: block;
+  color: var(--gbm-text-secondary, #5b6673);
+  font-size: 12px;
+}
+interlis-viewer .ili-results button {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--gap);
+  font-size: var(--gbm-list-size, 14px);
+  font-weight: var(--gbm-weight-regular, 400);
+  line-height: 1.5;
+  padding: var(--gap);
+}
+interlis-viewer .ili-tree .depth-0 {
+  font-size: var(--gbm-list-title-size, 15px);
+  font-weight: var(--gbm-weight-semibold, 600);
+  line-height: 1.4;
+}
+interlis-viewer .ili-tree .depth-1 {
+  padding-left: 16px;
+}
+interlis-viewer .ili-tree .depth-2 {
+  padding-left: 28px;
+}
+interlis-viewer :is(.ili-results button, .ili-ref):hover {
+  background: var(--soft);
+}
+interlis-viewer .ili-results button[aria-pressed="true"] {
+  background: var(--selected);
+  box-shadow: inset 2px 0 var(--blue);
+}
+interlis-viewer .ili-detail {
+  width: min(30%, 320px);
+  border-left: 1px solid var(--line);
+}
+interlis-viewer .ili-catalog {
+  height: 100%;
+}
+interlis-viewer .ili-table {
+  overflow: auto;
+}
+interlis-viewer :is(h2, h3, h4) {
+  font: 600 18px/24px var(--gbm-font-ui, system-ui);
+  margin: 12px 0;
+  border: 0;
+  color: var(--ink);
+  padding: 0;
+}
+interlis-viewer h4 {
+  font-size: 15px;
+}
+interlis-viewer .ili-source {
+  /* The INTERLIS palette deliberately uses stronger syntax colours. */
+  --ili-code-keyword: #005cb8;
+  --ili-code-type: #007342;
+  --ili-code-literal: #a34200;
+}
+interlis-viewer .ili-source pre {
+  overflow: auto;
+  max-height: 70vh;
+  background: #fff;
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+  padding: var(--gbm-space-5, 20px) 0;
+  font: var(--gbm-weight-regular, 400) var(--gbm-code-size, 13px) / var(--gbm-code-height, 1.53846154) var(--mono);
+  tab-size: 4;
+  white-space: pre;
+}
+interlis-viewer .ili-source pre > span {
+  display: block;
+  min-width: max-content;
+}
+interlis-viewer .ili-source pre > span > a:any-link {
+  font: inherit;
+  text-decoration: none;
+  color: var(--gbm-text-secondary, #5b6673);
+  display: inline-block;
+  text-align: right;
+  box-sizing: content-box;
+  /* GitBucket's 48px gutter plus the difference in file pane insets. */
+  min-width: calc(48px + var(--gbm-space-1, 4px) - 1ch);
+  padding-right: 1ch;
+  border-right: 1px solid var(--line);
+  margin-right: var(--gbm-space-3, 12px);
+  user-select: none;
+}
+interlis-viewer .ili-source pre > span > a:hover {
+  background: var(--selected);
+}
+interlis-viewer .ili-source .ili-keyword {
+  color: var(--ili-code-keyword);
+  font-weight: var(--gbm-weight-strong, 700);
+}
+interlis-viewer .ili-source .ili-type {
+  color: var(--ili-code-type);
+}
+interlis-viewer .ili-source .ili-string,
+interlis-viewer .ili-source .ili-number {
+  color: var(--ili-code-literal);
+}
+interlis-viewer .ili-source .ili-comment {
+  color: var(--gbm-code-comment, #5b6673);
+}
+interlis-viewer .ili-source .ili-operator {
+  color: var(--gbm-code-punctuation, #5b6673);
+}
+interlis-viewer .ili-mark {
+  background: var(--selected);
+}
+interlis-viewer .ili-status {
+  padding: var(--gap);
+  color: var(--gbm-text-secondary, #5b6673);
+  font-size: var(--gbm-meta-size, 13px);
+  font-weight: var(--gbm-weight-regular, 400);
+  line-height: 1.38461538;
+}
+interlis-viewer :is(.ili-diagnostics, .ili-diagnostics button, .ili-error) {
+  font-size: var(--gbm-list-size, 14px);
+  font-weight: var(--gbm-weight-regular, 400);
+  line-height: 1.42857143;
+  overflow-wrap: anywhere;
+}
+interlis-viewer .ili-diagnostics button {
+  padding: var(--gbm-space-3, 12px) var(--gbm-space-4, 16px);
+  display: block;
+  width: 100%;
+  text-align: left;
+  white-space: normal;
+}
+interlis-viewer dialog,
+interlis-admin .ili-config {
+  --ili-field-height: var(--gbm-control-min-height, 36px);
+  --ili-inset: var(--gbm-space-4, 16px);
+}
+interlis-viewer dialog {
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--ink);
+  background: var(--paper);
+  max-height: 90dvh;
+  width: min(420px, 94vw);
+  --ili-check-size: var(--gbm-choice-size, 16px);
+  padding: 0 var(--ili-inset) var(--ili-inset);
+  box-sizing: border-box;
+  overflow: auto;
+  box-shadow: var(--gbm-shadow-floating, none);
+}
+interlis-viewer dialog::backdrop {
+  background: rgb(0 0 0 / 0.25);
+}
+interlis-admin .ili-config,
+interlis-viewer dialog form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ili-inset);
+  margin: 0;
+}
+interlis-viewer dialog[open] form h3 {
+  font-size: 16px;
+  line-height: 1.375;
+  font-weight: var(--gbm-weight-semibold, 600);
+  margin: 0 calc(-1 * var(--ili-inset));
+  padding: var(--gbm-space-3, 12px) var(--ili-inset);
+  border-bottom: 1px solid var(--line);
+}
+interlis-admin .ili-config .ili-field,
+interlis-viewer dialog form .ili-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+}
+:is(interlis-admin, interlis-viewer) .ili-field > label {
+  margin: 0 0 var(--gap);
+  font-size: var(--gbm-control-size, 14px);
+  line-height: 1.428571;
+  font-weight: var(--gbm-weight-medium, 500);
+}
+interlis-admin .ili-config .form-control,
+interlis-viewer dialog .ili-field .form-control {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--ili-field-height);
+  padding: 5px var(--gbm-space-3, 12px);
+  font-size: var(--gbm-control-size, 14px);
+  line-height: 1.4;
+  font-weight: var(--gbm-weight-regular, 400);
+}
+interlis-viewer dialog .ili-field select.form-control {
+  padding-right: 28px;
+}
+interlis-viewer dialog .ili-images {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gbm-space-3, 12px);
+}
+interlis-viewer dialog .ili-images label:has(> input[type="checkbox"]) {
+  padding-left: 0;
+  margin: 0;
+  gap: var(--gap);
+  align-items: flex-start;
+  font-size: var(--gbm-control-size, 14px);
+  line-height: 1.428571;
+  font-weight: var(--gbm-weight-regular, 400);
+}
+interlis-viewer dialog .ili-images label > input[type="checkbox"] {
+  flex-shrink: 0;
+  width: var(--ili-check-size);
+  height: var(--ili-check-size);
+  margin: calc((1lh - var(--ili-check-size)) / 2) 0 0;
+  line-height: inherit;
+}
+interlis-viewer dialog .ili-actions {
+  padding: 0;
+}
+interlis-admin .ili-config .ili-actions .btn,
+interlis-viewer dialog .ili-actions .btn {
+  min-height: var(--ili-field-height);
+  padding: 6px 14px;
+  font-size: var(--gbm-control-size, 14px);
+  line-height: 1.25;
+  font-weight: var(--gbm-weight-medium, 500);
+}
+interlis-viewer dialog form p[role="alert"] {
+  margin: 0;
+  font-size: var(--gbm-meta-size, 13px);
+  line-height: 1.45;
+  font-weight: var(--gbm-weight-medium, 500);
+}
+interlis-viewer dialog p[role="alert"]:empty {
+  display: none;
+}
+@media (max-width: 767px) {
+  interlis-admin .ili-config input.form-control,
+  interlis-viewer dialog .ili-field input.form-control {
+    font-size: var(--gbm-input-size, 16px);
+  }
+}
+@media (pointer: coarse) {
+  interlis-admin .ili-config,
+  interlis-viewer dialog {
+    --ili-field-height: var(--gbm-touch-target-min-size, 44px);
+    --ili-check-size: var(--gbm-choice-size, 20px);
+  }
+  interlis-viewer dialog .ili-images label:has(> input[type="checkbox"]) {
+    padding-block: 12px;
+  }
+}
+interlis-admin .ili-config {
+  max-width: 680px;
+  margin: auto;
+  padding: var(--gbm-space-6, 24px);
+  box-sizing: border-box;
+}
+interlis-admin .ili-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--gap);
+}
+interlis-admin .ili-config h1 {
+  margin: 0;
+  font-size: var(--gbm-page-size, 24px);
+  font-weight: var(--gbm-weight-semibold, 600);
+  line-height: 1.25;
+}
+interlis-admin .ili-config textarea.form-control {
+  font-size: 16px;
+  line-height: 1.5;
+  min-height: 100px;
+  padding-block: var(--gap);
+  resize: vertical;
+}
+interlis-admin .ili-config [role="status"] {
+  margin: 0;
+  font-size: var(--gbm-meta-size, 13px);
+  line-height: 1.45;
+  font-weight: var(--gbm-weight-medium, 500);
+}
+interlis-admin .ili-config [role="status"]:empty {
+  display: none;
+}
+@container (max-width: 460px) {
+  interlis-admin .ili-config {
+    padding: var(--ili-inset);
+  }
+}
+@container (max-width:760px) {
+  interlis-viewer .ili-stage,
+  interlis-viewer.ili-full .ili-stage {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    height: auto;
+  }
+  interlis-viewer .ili-stage .ili-center {
+    flex: none;
+    width: 100%;
+  }
+  interlis-viewer .ili-stage .ili-map {
+    height: 480px;
+  }
+  interlis-viewer .ili-stage :is(.ili-tree, .ili-detail) {
+    width: 100%;
+    max-height: 260px;
+    border: 0;
+    border-block: 1px solid var(--line);
+  }
+  interlis-viewer .ili-head ul.nav-tabs a {
+    padding-inline: var(--gbm-space-2, 8px);
+  }
+  interlis-viewer .ili-options label {
+    flex-wrap: wrap;
+  }
+}
+@media (pointer: coarse) {
+  :is(interlis-admin, interlis-viewer) :is(button, label:has(input), .form-control) {
+    min-height: 44px;
+  }
+}
+interlis-viewer {
+  --diagram-background: var(--paper);
+  --diagram-foreground: var(--ink);
+  --diagram-surface: var(--soft);
+}
+interlis-viewer .interlis-canvas .interlis-container > .interlis-frame {
+  stroke: var(--gbm-border-control, #7c8793);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+}
+interlis-viewer .interlis-canvas .interlis-frame {
+  stroke: var(--gbm-border-control, #7c8793);
+}
+interlis-viewer .interlis-canvas .selected > .interlis-frame {
+  stroke: var(--blue);
+}
+interlis-viewer .interlis-canvas .ili-divider {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+interlis-viewer .ili-map .interlis-canvas .sprotty-graph {
+  max-width: none;
+  height: 100%;
+}
+interlis-viewer .ili-catalog .table {
+  width: 100%;
+  display: table;
+  margin: 0;
+}
+interlis-viewer .ili-catalog .table > :is(thead, tbody) > tr > :is(th, td) {
+  font-size: var(--gbm-list-size, 14px);
+  line-height: 1.5;
+  padding: var(--gap) var(--gbm-space-3, 12px);
+  vertical-align: middle;
+}
+interlis-viewer .ili-catalog .table th {
+  font-weight: var(--gbm-weight-semibold, 600);
+}
+interlis-viewer .ili-stage .ili-catalog h2 {
+  font-size: var(--gbm-section-size, 18px);
+  line-height: 1.333333;
+  font-weight: var(--gbm-weight-semibold, 600);
+  margin: var(--gbm-space-1, 4px) 0 var(--gap);
+  padding-bottom: var(--gap);
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+/* Keep file-view Markdown styles out of the inspector and catalog. */
+interlis-viewer .ili-stage :is(.ili-detail, .ili-catalog) small {
+  display: block;
+  font-size: var(--gbm-meta-size, 13px);
+  line-height: 1.4;
+  color: var(--gbm-text-secondary, var(--ink));
+}
+interlis-viewer .ili-stage :is(.ili-detail, .ili-catalog) :is(h3, h4) {
+  font-weight: var(--gbm-weight-semibold, 600);
+  overflow-wrap: anywhere;
+}
+interlis-viewer .ili-stage .ili-detail h3 {
+  font-size: 16px;
+  line-height: 1.5;
+  margin: 0;
+}
+interlis-viewer .ili-stage :is(.ili-detail, .ili-catalog) h4 {
+  font-size: var(--gbm-list-title-size, 15px);
+  line-height: 1.4;
+  margin: var(--gbm-space-4, 16px) 0 var(--gap);
+}
+interlis-viewer .ili-stage :is(.ili-detail, .ili-catalog) p {
+  font-size: 16px;
+  line-height: 1.5;
+  margin: var(--gap) 0;
+}
+interlis-viewer .ili-stage :is(.ili-detail, .ili-catalog) code {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  font: var(--gbm-code-size, 13px) / var(--gbm-code-height, 1.53846) var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  background: var(--soft);
+  padding: 2px var(--gbm-space-1, 4px);
+}
+interlis-viewer :is(.ili-detail, .ili-catalog) .ili-ref {
+  font-size: var(--gbm-list-size, 14px);
+  line-height: 1.5;
+  padding: var(--gap);
+  min-height: var(--ili-tool-height);
+}
+interlis-viewer :is(.ili-detail, .ili-catalog) .btn {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:is(interlis-admin, interlis-viewer) .ili-field > span.error {
+  margin: var(--gbm-space-1, 4px) 0 0;
+  color: var(--gbm-error-fg, #b42318);
+  font-size: var(--gbm-meta-size, 13px);
+  font-weight: var(--gbm-weight-medium, 500);
+  line-height: 1.45;
+}
+:is(interlis-admin, interlis-viewer) .ili-field > span.error:empty {
+  display: none;
+}
+:is(interlis-admin, interlis-viewer) .ili-field.has-error .form-control {
+  border-color: var(--gbm-error-fg, #b42318);
+}
+:is(interlis-admin, interlis-viewer) .form-control:focus {
+  outline: var(--gbm-focus-width, 3px) solid var(--gbm-action-bg, var(--blue));
+  outline-offset: calc(-1 * var(--gbm-border-width, 1px));
+  box-shadow: none;
+}
+@media (max-width: 767px) {
+  interlis-viewer .ili-tree input.form-control {
+    font-size: var(--gbm-input-size, 16px);
+  }
+}
+@container (max-width:460px) {
+  interlis-viewer .ili-tools .ili-spacer {
+    display: none;
+  }
+  interlis-viewer .ili-head ul.nav-tabs {
+    width: 100%;
+    row-gap: var(--gbm-space-1, 4px);
+  }
+  interlis-viewer .ili-stage .ili-map {
+    height: 340px;
+  }
+}
+interlis-viewer .interlis-canvas .selected > .interlis-frame {
+  fill: var(--selected);
+  stroke: var(--gbm-selection-border, var(--blue));
+}
+interlis-viewer .interlis-canvas .selected > .interlis-title {
+  fill: var(--blue);
+}
+interlis-viewer .ili-detail {
+  resize: horizontal;
+  min-width: min(200px, 100%);
+  max-width: 48%;
+}
+@container (max-width:760px) {
+  interlis-viewer .ili-stage .ili-detail {
+    resize: none;
+    max-width: 100%;
+    width: 100% !important;
+  }
+}
+interlis-viewer .ili-map .interlis-canvas .sprotty-graph:focus-visible {
+  outline-width: 3px;
+  outline-offset: -3px;
+}
+interlis-viewer .ili-actions .btn {
+  max-width: 100%;
+  white-space: normal;
+}
+interlis-viewer .ili-options {
+  min-width: 0;
+}
+interlis-viewer .ili-options label {
+  min-width: 0;
+  max-width: 100%;
+}
+interlis-viewer .ili-catalog table {
+  min-width: 440px;
+}
+interlis-viewer :where(.btn, .form-control) {
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--gbm-border-control, #7c8793);
+  border-radius: 4px;
+  padding: 4px 8px;
+  min-height: 32px;
+}
+interlis-viewer :where(.btn-primary) {
+  background: var(--blue);
+  color: white;
+}
+@media (pointer: coarse) {
+  interlis-viewer .ili-tree :is(button, input.form-control) {
+    min-height: var(--gbm-touch-target-min-size, 44px);
+  }
+  interlis-viewer :is(.ili-tools, .ili-detail, .ili-catalog, .ili-zoom) {
+    --ili-tool-height: var(--gbm-touch-target-min-size, 44px);
+  }
+  interlis-viewer .ili-tools {
+    --ili-check-size: var(--gbm-choice-size, 20px);
+  }
+  interlis-viewer .ili-head ul.nav-tabs a {
+    min-height: 44px;
+  }
+}
+:is(interlis-viewer, interlis-admin) .btn:disabled {
+  background-color: var(--gbm-disabled-bg, #eceff2);
+  color: var(--gbm-disabled-text, #626d79);
+  opacity: 1;
+  cursor: not-allowed;
+}
+interlis-viewer :is(.ili-tools, dialog) input[type="checkbox"]:focus-visible,
+:is(interlis-viewer, interlis-admin) .btn:focus-visible {
+  outline: var(--gbm-focus-width, 3px) solid var(--gbm-focus-ring, #0b5fff);
+  outline-offset: var(--gbm-focus-offset, 2px);
+}
+
+interlis-viewer .ili-detail {
+  container-type: inline-size;
+}
+interlis-viewer .ili-detail-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--gap);
+  margin-bottom: 12px;
+}
+interlis-viewer .ili-detail-head .ili-kind {
+  color: var(--blue);
+  margin-top: 3px;
+}
+interlis-viewer .ili-detail-head button,
+interlis-viewer .ili-detail-links button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0;
+  min-height: var(--ili-tool-height);
+  background: transparent;
+  border: 0;
+  color: var(--blue);
+}
+interlis-viewer .ili-detail-head button {
+  flex: 0 0 var(--ili-tool-height);
+  margin: -4px 0 0 auto;
+  color: var(--gbm-text-secondary, #5b6673);
+  border-radius: 50%;
+}
+interlis-viewer .ili-detail-head button:hover {
+  background: var(--soft);
+  color: var(--ink);
+}
+interlis-viewer .ili-detail-links .octicon {
+  color: inherit;
+}
+interlis-viewer .ili-stage .ili-detail h4 {
+  font-size: var(--gbm-list-size, 14px);
+  font-weight: var(--gbm-weight-regular, 400);
+  color: var(--gbm-text-secondary, #5b6673);
+}
+interlis-viewer .ili-detail-links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 16px;
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 8px;
+}
+interlis-viewer .ili-detail-links button:hover,
+interlis-viewer .ili-relations .ili-ref:hover {
+  text-decoration: underline;
+}
+interlis-viewer .ili-relations {
+  display: grid;
+  grid-template-columns: fit-content(42%) minmax(0, 1fr);
+  column-gap: 12px;
+  font-size: var(--gbm-list-size, 14px);
+  line-height: 1.5;
+  margin: 12px 0;
+}
+interlis-viewer .ili-relations dt,
+interlis-viewer .ili-relations dd {
+  margin: 0;
+  line-height: inherit;
+  font-weight: var(--gbm-weight-regular, 400);
+}
+interlis-viewer .ili-relations dt {
+  color: var(--gbm-text-secondary, #5b6673);
+  padding-block: calc((var(--ili-tool-height) - 1.5em) / 2);
+}
+interlis-viewer .ili-detail .ili-relations .ili-ref {
+  padding: 0;
+}
+@container (max-width: 250px) {
+  interlis-viewer .ili-relations {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  interlis-viewer .ili-relations dt {
+    padding: var(--gap) 0 0;
+  }
+}
+
+/* Keep the search field in view while the catalogue follows the reading position. */
+interlis-viewer .ili-tree {
+  display: flex;
+  flex-direction: column;
+}
+interlis-viewer .ili-search {
+  flex: none;
+}
+interlis-viewer .ili-results {
+  overflow: auto;
+  padding: 4px;
+  margin: -4px;
+}
+interlis-viewer .ili-catalog {
+  position: relative;
+  box-sizing: border-box;
+  padding: 0 16px;
+  container-type: inline-size;
+}
+interlis-viewer .ili-catalog section {
+  padding-block: 16px;
+  border-bottom: 1px solid var(--line);
+}
+interlis-viewer .ili-catalog section:last-child {
+  min-height: 100%;
+  box-sizing: border-box;
+  border: 0;
+}
+interlis-viewer .ili-stage .ili-catalog h2 {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+interlis-viewer .ili-catalog [data-kind="MODEL"] h2 {
+  font-size: 22px;
+}
+interlis-viewer .ili-catalog [data-kind="TOPIC"] h2 {
+  font-size: 20px;
+}
+interlis-viewer .ili-catalog .ili-detail-links {
+  border: 0;
+  padding: 0;
+}
+interlis-viewer .ili-catalog .ili-ref {
+  display: inline;
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  vertical-align: baseline;
+}
+interlis-viewer .ili-catalog .ili-ref:hover {
+  text-decoration: underline;
+}
+interlis-viewer .ili-catalog .ili-relations dt {
+  padding: 0;
+}
+interlis-viewer .ili-catalog .ili-relations {
+  row-gap: 5px;
+}
+interlis-viewer .ili-catalog .ili-imported {
+  color: var(--gbm-text-secondary, #5b6673);
+  font-size: 13px;
+}
+interlis-viewer .ili-catalog .ili-table .table,
+interlis-viewer .ili-catalog .ili-table .table > :is(thead, tbody) > tr > :is(th, td) {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  background: var(--paper);
+  font-weight: 400;
+  color: var(--ink);
+}
+interlis-viewer .ili-catalog .ili-table .table tr > th:is([scope="col"], [scope="rowgroup"]) {
+  background: var(--soft);
+  color: var(--gbm-text-secondary, #5b6673);
+  font-weight: 500;
+}
+@container (max-width: 760px) {
+  interlis-viewer .ili-stage .ili-catalog {
+    height: 65dvh;
+    padding-inline: 10px;
+  }
+}
