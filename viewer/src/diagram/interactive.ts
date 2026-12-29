@@ -293,8 +293,12 @@ export class DiagramCanvas {
   if(this.sessionKey!==sessionKey){this.state={positions:{},routes:{}};this.history=[];this.future=[];this.pins.clear();this.manualNodes.clear();this.manualRoutes.clear();this.sessionKey=sessionKey;this.document=undefined;this.root=undefined;this.view=undefined;}
   const mark=++this.generation;this.setStatus('LOADING','Updating diagram…');
   const nodes=[...document.containers,...document.nodes];
+  // Removing a stylesheet while its font is loading can leave WebKit's
+  // individual load() promise unresolved. The active font set still settles.
+  const fontSet=window.document.fonts;
+  const requested=Object.values(diagramFonts(this.element)).map(font=>fontSet.load(font).catch(()=>[]));
+  await Promise.race([Promise.all(requested),fontSet.ready]);
   const fonts=diagramFonts(this.element);
-  await Promise.all(Object.values(fonts).map(font=>window.document.fonts.load(font).catch(()=>[])));
   if(this.closed||mark!==this.generation)return false;
   const nodePresentation=new Map(nodes.map(node=>[node.id,presentation(node,settings,fonts)]));
   const layoutEdges=document.edges.map(edge=>({id:edge.id,sourceId:edge.source.elementId,
