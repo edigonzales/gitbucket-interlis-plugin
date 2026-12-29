@@ -29,7 +29,7 @@ export function exportDialog(
   dialog.innerHTML =
     "<form><h3>" +
     t("export") +
-    "</h3>" +
+    `<button type="button" class="ili-dismiss" title="${t("close")}" aria-label="${t("close")}"><span>×</span></button></h3>` +
     field(
       "format",
       t("formatLabel"),
@@ -143,7 +143,9 @@ export function exportDialog(
   format.onchange = update;
   update();
   dialog.onclose = () => dialog.remove();
-  form.querySelector("button")!.onclick = () => dialog.close();
+  format.autofocus = true;
+  for (const button of form.querySelectorAll<HTMLButtonElement>('button[type="button"]'))
+    button.onclick = () => dialog.close();
   form.onsubmit = async (e) => {
     e.preventDefault();
     const data = new FormData(form),

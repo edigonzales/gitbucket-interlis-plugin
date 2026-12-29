@@ -17,6 +17,11 @@ export const labels = {
   contents: ["Inhalt", "Contents", "Contenu", "Contenuto"],
   usedBy: ["Verwendet von", "Used by", "Utilisé par", "Usato da"],
   tree: ["Modellbaum", "Model tree", "Arborescence", "Albero dei modelli"],
+  view: ["Ansicht", "View", "Vue", "Vista"],
+  more: ["Weitere Aktionen", "More actions", "Autres actions", "Altre azioni"],
+  zoomIn: ["Vergrössern", "Zoom in", "Agrandir", "Ingrandisci"],
+  zoomOut: ["Verkleinern", "Zoom out", "Réduire", "Riduci"],
+  fitDiagram: ["Diagramm einpassen", "Fit diagram", "Ajuster le diagramme", "Adatta diagramma"],
   clearSearch: ["Suche löschen", "Clear search", "Effacer la recherche", "Cancella ricerca"],
   search: [
     "Element suchen",

@@ -138,6 +138,14 @@ class InterlisViewer extends HTMLElement {
     this.isFull = this.tab !== "source" && p.get("full") === "1";
     this.treeOpen = this.isFull;
     this.mount();
+    const dismiss = (event: Event) => {
+      const open = this.querySelector('.ili-toggle[aria-expanded="true"]');
+      const target = event.target as Element;
+      if (open && !open.contains(target) && !open.nextElementSibling?.contains(target))
+        this.closeTools();
+    };
+    for (const event of ["pointerdown", "focusin"])
+      document.addEventListener(event, dismiss, { signal: this.events.signal });
     window.addEventListener(
       "hashchange",
       () => {
@@ -149,6 +157,10 @@ class InterlisViewer extends HTMLElement {
     window.addEventListener(
       "keydown",
       (e) => {
+        if (e.key === "Escape" && this.closeTools(true)) {
+          e.preventDefault();
+          return;
+        }
         if (
           e.key === "Escape" &&
           this.isFull &&
@@ -165,6 +177,13 @@ class InterlisViewer extends HTMLElement {
     this.events.abort();
     this.epoch++;
   }
+  private closeTools(restore = false) {
+    const toggle = this.querySelector<HTMLButtonElement>('.ili-toggle[aria-expanded="true"]');
+    if (!toggle) return false;
+    toggle.setAttribute("aria-expanded", "false");
+    if (restore) toggle.focus();
+    return true;
+  }
   private mount() {
     this.canvas?.dispose();
     this.canvas = undefined;
@@ -172,6 +191,13 @@ class InterlisViewer extends HTMLElement {
     this.treeItems.clear();
     const t = this.t;
     this.lang = this.locale;
+    const uid = "ili-" + ++instance;
+    const toggle = (key: "view" | "more", caption: string) =>
+      `<button type="button" class="btn btn-default btn-sm ili-toggle ili-${key}"` +
+      ` aria-expanded="false" aria-controls="${uid}-${key}" aria-label="${t(key)}" title="${t(key)}">${caption}</button>`;
+    const zoom = (action: string, text: string, title: string) =>
+      `<button type="button" class="btn btn-default btn-sm" data-action="${action}"` +
+      ` aria-label="${title}" title="${title}"><span>${text}</span></button>`;
     this.classList.toggle("ili-full", this.isFull);
     this.innerHTML =
       '<div class="ili-head"><ul class="nav nav-tabs">' +
@@ -191,7 +217,8 @@ class InterlisViewer extends HTMLElement {
       '<div class="ili-error alert alert-danger" role="alert" hidden></div>' +
       '<div class="ili-tools">' +
       btn("tree", t("tree"), "list-unordered") +
-      '<div class="ili-options"><label>' +
+      toggle("view", t("view") + ' <span aria-hidden="true">▾</span>') +
+      `<div id="${uid}-view" class="ili-options"><label>` +
       t("attrs") +
       ' <select class="form-control ili-attrs"><option value="NONE">' +
       t("none") +
@@ -206,23 +233,27 @@ class InterlisViewer extends HTMLElement {
       t("imports") +
       "</label></div>" +
       '<span class="ili-spacer"></span>' +
+      '<span class="ili-feedback" role="status"></span>' +
+      toggle("more", "<span>…</span>") +
+      `<div id="${uid}-more" class="ili-more-actions">` +
       btn("share", t("share"), "link") +
       btn("export", t("export"), "desktop-download") +
       btn("full", this.isFull ? t("back") : t("full"), "screen-full") +
-      "</div>" +
+      "</div></div>" +
       '<div class="ili-stage"><aside class="ili-tree"><div class="ili-search"><input type="search" class="form-control" aria-label="' +
       t("search") +
       '" placeholder="' +
       t("search") +
       '"><button type="button" data-action="clear-search" hidden aria-label="' +
       t("clearSearch") +
-      '">×</button></div><div class="ili-results"></div></aside>' +
+      '" title="' + t("clearSearch") +
+      '"><span>×</span></button></div><div class="ili-results"></div></aside>' +
       '<div class="ili-center"><div class="ili-map"><div class="interlis-canvas" id="ili-canvas-' +
-      ++instance +
+      instance +
       '"></div><div class="ili-zoom btn-group">' +
-      btn("out", "−") +
-      btn("fit", t("fit")) +
-      btn("in", "+") +
+      zoom("out", "−", t("zoomOut")) +
+      zoom("fit", t("fit"), t("fitDiagram")) +
+      zoom("in", "+", t("zoomIn")) +
       "</div></div>" +
       '<div class="ili-catalog"></div></div><aside class="ili-detail" hidden></aside></div>' +
       '<div class="ili-source" hidden></div><div class="ili-status" role="status">' +
@@ -233,11 +264,23 @@ class InterlisViewer extends HTMLElement {
     this.q<HTMLInputElement>(".ili-imports").checked = this.imports;
     this.q(".ili-catalog").onscroll = () => this.trackEntry();
     this.q<HTMLInputElement>(".ili-tree input").oninput = () => this.tree();
+    const tools = this.q(".ili-tools");
     this.onclick = (e) => {
+      const toggle = (e.target as Element).closest(".ili-toggle");
+      if (toggle) {
+        const open = toggle.getAttribute("aria-expanded") === "true";
+        this.closeTools();
+        if (!open) {
+          toggle.setAttribute("aria-expanded", "true");
+          toggle.nextElementSibling?.querySelector<HTMLElement>("select,button")?.focus();
+        }
+        return;
+      }
       const a = (e.target as Element).closest<HTMLElement>("[data-action]");
       if (a) {
         if (a instanceof HTMLAnchorElement && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) return;
         e.preventDefault();
+        this.closeTools(!!a.closest(".ili-more-actions"));
         this.run(this.action(a));
       }
     };
@@ -256,15 +299,19 @@ class InterlisViewer extends HTMLElement {
     let previous = pane.clientWidth;
     this.resize = new ResizeObserver(() => {
       const width = pane.clientWidth;
+      const toggle = tools.querySelector<HTMLElement>('.ili-toggle[aria-expanded="true"]');
+      if (toggle && !toggle.offsetWidth) this.closeTools();
       if (pane !== this && Math.abs(width - previous) <= 2) return;
       if (width !== previous && !this.isFull && this.tab === "diagram" && this.canvas?.isCurrent())
         this.run(this.canvas.fit());
       previous = width;
     });
     this.resize.observe(pane);
+    if (pane !== this) this.resize.observe(this);
     this.run(this.show(this.tab));
   }
   private async show(tab: Tab, range?: Range) {
+    this.closeTools();
     const epoch = ++this.epoch;
     const destination = this.tab === "source" && this.currentEntry
       ? this.currentEntry : this.selected || this.scope;
@@ -279,6 +326,7 @@ class InterlisViewer extends HTMLElement {
     this.q(".ili-tools").hidden = this.q(".ili-stage").hidden =
       tab === "source";
     this.q(".ili-source").hidden = tab !== "source";
+    this.q(".ili-view").hidden = tab !== "diagram";
     this.q(".ili-options").hidden = this.q(".ili-map").hidden =
       tab !== "diagram";
     this.q(".ili-catalog").hidden = tab !== "catalog";
@@ -320,18 +368,13 @@ class InterlisViewer extends HTMLElement {
               esc(d.message) +
               "</button>",
           )
-          .join("") + esc(value.issue);
+          .join("") + (value.issue ? `<div class="alert alert-danger">${esc(value.issue)}</div>` : "");
     }
     const valid = this.analysis.status === "FRESH",
       available = !!this.doc?.nodes.length;
-    this.q(".ili-status").textContent =
-      (valid
-        ? "✓ " + this.t("good")
-        : available
-          ? "⚠ " + this.t("partial")
-          : this.t("error")) +
-      " · " +
-      this.revision.slice(0, 8);
+    const level = valid ? "success" : available ? "warning" : "failure";
+    const message = valid ? this.t("good") : available ? this.t("partial") : this.t("error");
+    this.status(message, level);
     this.q<HTMLButtonElement>("[data-action=export]").disabled =
       tab === "catalog" ? !valid : !available;
     if (!this.scope)
@@ -389,8 +432,7 @@ class InterlisViewer extends HTMLElement {
       path === this.path
         ? ""
         : esc(this.provider!.permalink(path, this.revision).href.split("#")[0]);
-    this.q(".ili-status").textContent =
-      path + " · " + this.revision.slice(0, 8);
+    this.status(path);
     box.innerHTML =
       "<pre>" +
       highlightLines(text)
@@ -449,13 +491,16 @@ class InterlisViewer extends HTMLElement {
       const icon = type
         ? `<span class="ili-kind" aria-hidden="true" title="${esc(type.title)}">${type.glyph}</span>`
         : "";
-      const description = [type?.title, path].filter(Boolean).join(", ");
+      const scope = active && action === "scope" && this.tab === "diagram";
+      const description = [type?.title, path, scope && this.t("scope")].filter(Boolean).join(", ");
       return (
         `<button type="button" data-action="${action}" class="${term ? "ili-hit" : "depth-" + level}"` +
         ` data-id="${esc(value)}" aria-pressed="${active}" aria-label="${esc(label)}" aria-description="${esc(description)}">` +
         icon + "<span>" + esc(label) +
         (path ? `<small>${esc(path)}</small>` : "") +
-        "</span></button>"
+        "</span>" +
+        (scope ? `<span class="ili-scope" title="${esc(this.t("scope"))}" aria-hidden="true"></span>` : "") +
+        "</button>"
       );
     };
     let html = "";
@@ -841,6 +886,12 @@ class InterlisViewer extends HTMLElement {
     for (const name of this.expanded) u.searchParams.append("expand", name);
     return u.href;
   }
+  private status(message: string, level?: "success" | "warning" | "failure") {
+    const glyph = level === "success" ? "✓" : level === "warning" ? "⚠" : "×";
+    this.q(".ili-status").innerHTML =
+      (level ? `<span aria-hidden="true" class="ili-${level}"><span>${glyph}</span></span> ` : "") +
+      esc(message) + ' · <span class="ili-revision">' + esc(this.revision.slice(0, 8)) + "</span>";
+  }
   private setTree(open: boolean) {
     this.treeOpen = open;
     this.q(".ili-tree").hidden = !open;
@@ -890,8 +941,14 @@ class InterlisViewer extends HTMLElement {
         break;
       case "share":
         await navigator.clipboard.writeText(this.link());
-        a.textContent = this.t("copied");
-        setTimeout(() => (a.textContent = this.t("share")), 1800);
+        if (this.q(".ili-more").offsetWidth) {
+          const feedback = this.q(".ili-feedback");
+          feedback.textContent = this.t("copied");
+          setTimeout(() => (feedback.textContent = ""), 1800);
+        } else {
+          a.textContent = this.t("copied");
+          setTimeout(() => (a.textContent = this.t("share")), 1800);
+        }
         break;
       case "scope":
         this.selected = "";

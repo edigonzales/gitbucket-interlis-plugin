@@ -97,7 +97,7 @@ const { chromium } = require("@playwright/test"),
         return [el === document.activeElement, style.outlineWidth, style.outlineOffset, style.outlineColor];
       }), [true, "3px", "2px", "rgb(11, 95, 255)"]);
       const toolbar = host.locator(".ili-tools");
-      const controls = toolbar.locator("button, select, label");
+      const controls = toolbar.locator("button:visible, select:visible, label:visible");
       assert.equal(await controls.count(), 8);
       for (const control of await controls.all()) {
         const size = await control.evaluate((el) => [

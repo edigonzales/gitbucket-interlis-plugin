@@ -197,6 +197,14 @@ const fs = require("node:fs"),
       }
       await action("diagram");
       await host.locator(".interlis-title").first().waitFor();
+      if (width < 760) {
+        const view = host.locator(".ili-view");
+        await view.press("Enter");
+        assert(await host.locator(".ili-attrs").evaluate(el => el === document.activeElement));
+        await page.keyboard.press("Escape");
+        assert(await view.evaluate(el => el === document.activeElement));
+        await host.locator(".ili-more").click();
+      }
       await action("export");
       const dialog = host.locator("dialog");
       await dialog.locator("[name=presentation]").selectOption("sheet");

@@ -111,10 +111,12 @@ export function renderCatalogue(
       }
       return html + esc(text);
     }
+    const cell = (label: string, value: string) =>
+      `<td><span class="ili-column" aria-hidden="true">${esc(label)}</span>${value}</td>`;
     const row = (m: Member) => '<tr><th scope="row">' + esc(m.name) + "</th>" +
-      (types ? "<td>" + type(m) + "</td>" : "") +
-      (counts ? "<td>" + esc(m.cardinality) + "</td>" : "") +
-      (descriptions ? "<td>" + esc(m.description) + "</td>" : "") + "</tr>";
+      (types ? cell(t(roles ? "target" : "type"), type(m)) : "") +
+      (counts ? cell(t("count"), esc(m.cardinality)) : "") +
+      (descriptions ? cell(t("desc"), esc(m.description)) : "") + "</tr>";
     const groups = new Map<string, Member[]>();
     for (const m of inherited) {
       const origin = m.origin || s.base;
