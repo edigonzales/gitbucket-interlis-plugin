@@ -296,14 +296,14 @@ interlis-viewer h4 {
 }
 interlis-viewer .ili-source {
   /* The INTERLIS palette deliberately uses stronger syntax colours. */
-  --ili-code-keyword: #005cb8;
-  --ili-code-type: #007342;
-  --ili-code-literal: #a34200;
+  --ili-code-keyword: var(--gbm-code-keyword, #005cb8);
+  --ili-code-type: var(--gbm-code-type, #007342);
+  --ili-code-literal: var(--gbm-code-string, #a34200);
 }
 interlis-viewer .ili-source pre {
   overflow: auto;
   max-height: 70vh;
-  background: #fff;
+  background: var(--paper);
   border: 0;
   border-radius: 0;
   margin: 0;

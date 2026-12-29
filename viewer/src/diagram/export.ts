@@ -51,6 +51,10 @@ export function exportSvg(element:HTMLElement,document:DiagramDocumentDto,settin
   Object.assign(frame.style,{fill:container?'none':'#f3f5f7',stroke:'#7c8793',strokeWidth:container?'1':'1.5'});
  }
  for(const text of clone.querySelectorAll<SVGElement>('text:not(.interlis-warning)'))text.style.fill='#24313d';
+ // The exported drawing uses a light paper palette, even on dark screens.
+ for(const label of clone.querySelectorAll<SVGElement>('.interlis-edge-label,.interlis-end-label'))label.style.stroke='white';
+ for(const warning of clone.querySelectorAll<SVGElement>('.interlis-warning'))warning.style.fill='#785300';
+ for(const divider of clone.querySelectorAll<SVGElement>('.ili-divider'))divider.style.stroke='#d9dfe5';
  for(const edge of clone.querySelectorAll<SVGElement>('.interlis-edge-line,.interlis-marker')){
   edge.style.stroke='#24313d';
   edge.style.strokeWidth=edge.matches('.interlis-marker')?'1.5':'1.7';

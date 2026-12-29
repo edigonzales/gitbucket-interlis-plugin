@@ -250,16 +250,18 @@ class InterlisViewer extends HTMLElement {
       this.run(this.paint());
     };
     this.resize?.disconnect();
-    let previous = this.clientWidth;
+    // A change in host padding (e.g. switching stylesheets) must not
+    // reset an inspected viewport. Only refit on a browser width change.
+    let previous = window.innerWidth;
     this.resize = new ResizeObserver(() => {
       if (
         !this.isFull &&
-        this.clientWidth !== previous &&
+        window.innerWidth !== previous &&
         this.tab === "diagram" &&
         this.canvas?.isCurrent()
       )
         this.run(this.canvas.fit());
-      previous = this.clientWidth;
+      previous = window.innerWidth;
     });
     this.resize.observe(this);
     this.run(this.show(this.tab));
