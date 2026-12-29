@@ -38,13 +38,14 @@ The output is `build/gitbucket-interlis-plugin.jar`. The script uses the Scala 2
 Use the seeded synthetic development instances from the sibling gitbucket-infra checkout. These commands install into running local containers and create a public synthetic repository if absent. The browser tests use the local demonstration accounts and save the existing settings unchanged. Never run them against a production instance.
 
 ```sh
-./install-local.sh
-./install-local.sh gitbucket-dev-gitbucket-original-1
+# Back up existing installations first, see Operation below.
+./install-local.sh gitbucket-dev-gitbucket-1
 tests/seed-local.sh
-PORT=8081 tests/seed-local.sh
-# Wait for PluginWatchThread to finish reloading on both instances.
-tests/verify.sh gitbucket
+# Wait for PluginWatchThread to finish reloading on 8080.
+(cd viewer && GITBUCKET_URL=http://localhost:8080 node test.cjs)
 ```
+
+Use `tests/verify.sh gitbucket` only if both local demo instances already have the viewer and fixtures. It rebuilds the JAR and tests 8081 then 8080. Preserve the Original installation. Use the [lab](http://localhost:8080/__theme/lab.html#baum) on 8080 for Original with the current JAR. Check the [setup, backup and validation guide](../gitbucket-modern-theme-plugin/docs/PRIMER.md) before replacing an existing version.
 
 Open [Modern Theme](http://localhost:8080/mira/interlis-viewer-demo/blob/main/Baum.ili) or [original GitBucket](http://localhost:8081/mira/interlis-viewer-demo/blob/main/Baum.ili). The existing civic-data parcel fixture exercises compiler errors. Browser tests include native raw, blame and history URLs, source ranges, class selection, browser language detection, sharing, export files, admin access, form validation, focus and overflow at widths 1440, 1024, 992, 991, 768, 390 and 320. Screenshots in build are suffixed by port.
 
@@ -69,7 +70,11 @@ The engine reads at most 2000 selected regular files including all .ili blobs in
 * [Models](plugin/src/main/java/ili/Models.java) uses CompilerEngines, a fresh workspace, RepositoryClosureService and the same projection contract as the language server. Checked schemas and editor analyses have distinct paths. VS Code and the XTF validator remain independent clients.
 * [viewer](viewer/src/viewer.ts) is a Light DOM custom element. Serve viewer.js and viewer.css from viewer/build, set a [ViewerHost](viewer/src/host.ts) provider before appending the element and serve worker.js from the same origin. Set data-path, data-rev and optionally data-language. The provider supplies responses for the formats above, the worker URL and permalink generation. The element emits selection-change, view-state-change and cancelable open-source events. See [standalone.cjs](viewer/standalone.cjs) for an embedding without GitBucket.
 * The renderer is adapted from interlis-vscode at ff72bd52da298596525c2c21ad3c9425536624f8. Its TypeScript contract and schemas come from the packaged projection JAR. Sprotty renders SVG and ELK runs in a local worker. The presentation limit per filtered diagram is 500 nodes, 500 containers, 1000 edges and 10000 members. Use narrower topic selections for large models.
-* The visual reference is gitbucket-modern-theme-plugin 5e09280, design system 1.0, S01–S14 and the GitBucket plugin contract. Bootstrap controls inherit local theme tokens. The SVG and isolated host need scoped fallback styles. The diagram uses an inset keyboard outline so a scrolling canvas cannot clip it. Test by tabbing into the canvas in both themes.
-* Source deliberately uses stronger colours to distinguish INTERLIS keywords (`#005cb8`), types (`#007342`) and literals (`#a34200`). Keywords use `--gbm-weight-strong` (700). The code block uses a white background and shares the tab bar’s bottom border. Comments follow the theme. Check `MANDATORY TEXT*80` in the Source tab in both themes to compare all three colours.
+* The Neutral reference is gitbucket-modern-theme-plugin 5e09280, design system 1.0, S01–S14 and the GitBucket plugin contract. Bootstrap controls inherit local theme tokens. The SVG and isolated host need scoped fallback styles. The diagram uses an inset keyboard outline so a scrolling canvas cannot clip it. Test by tabbing into the canvas in both themes.
+* Neutral and the standalone fallback use stronger colours to distinguish INTERLIS keywords (`#005cb8`), types (`#007342`) and literals (`#a34200`). Keywords use `--gbm-weight-strong` (700). The code block uses a white background and shares the tab bar’s bottom border. Comments follow the theme. Check `MANDATORY TEXT*80` in the Source tab in both themes to compare all three colours.
+
+### Optional Primer integration
+
+Use the [host contract](../gitbucket-modern-theme-plugin/docs/PRIMER.md) in Light, Dark and System. Only the theme maps Primer to `--gbm-*` on `interlis-viewer` and `interlis-admin`. Keep standalone defaults in viewer.css. Source uses the host paper, keyword, type and string colours. SVG fills, edges, markers and label halos inherit the active palette. Export files retain their own printable light background. The viewer preserves pan and zoom when host padding changes. A browser width change still refits the diagram. Use Fit after resizing an embedding panel independently. No theme selection is stored by the plugin.
 
 The project and upstream compiler licences are in LICENSE and LICENSE-compiler. The renderer notice is in viewer/LICENSE-renderer. The build also bundles browser dependency notices under ili/assets. Live third-party repository operation, a matching production lockfile and production-scale load remain deployment checks.
