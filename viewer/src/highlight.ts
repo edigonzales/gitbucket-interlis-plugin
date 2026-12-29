@@ -12,7 +12,7 @@ export function highlightLines(source: string): string[] {
       for (const item of stream) append(item, type);
     } else if (typeof stream === "string") {
       let first = true;
-      for (const part of stream.split(/\r?\n/)) {
+      for (const part of stream.split(/\r\n?|\n/)) {
         if (!first) lines.push("");
         first = false;
         if (!part) continue;

@@ -317,11 +317,15 @@ interlis-viewer .ili-source pre {
   tab-size: 4;
   white-space: pre;
 }
-interlis-viewer .ili-source pre > span {
+interlis-viewer .ili-source .ili-lines {
   display: block;
-  min-width: max-content;
+  min-width: 100%;
+  width: max-content;
 }
-interlis-viewer .ili-source pre > span > a:any-link {
+interlis-viewer .ili-source .ili-lines > span {
+  display: block;
+}
+interlis-viewer .ili-source .ili-lines > span > a:any-link {
   font: inherit;
   text-decoration: none;
   color: var(--gbm-text-secondary, #5b6673);
@@ -335,7 +339,7 @@ interlis-viewer .ili-source pre > span > a:any-link {
   margin-right: var(--gbm-space-3, 12px);
   user-select: none;
 }
-interlis-viewer .ili-source pre > span > a:hover {
+interlis-viewer .ili-source .ili-lines > span > a:hover {
   background: var(--selected);
 }
 interlis-viewer .ili-source .ili-keyword {
@@ -345,9 +349,11 @@ interlis-viewer .ili-source .ili-keyword {
 interlis-viewer .ili-source .ili-type {
   color: var(--ili-code-type);
 }
-interlis-viewer .ili-source .ili-string,
-interlis-viewer .ili-source .ili-number {
+interlis-viewer .ili-source .ili-string {
   color: var(--ili-code-literal);
+}
+interlis-viewer .ili-source .ili-number {
+  color: var(--gbm-code-number, var(--ili-code-literal));
 }
 interlis-viewer .ili-source .ili-comment {
   color: var(--gbm-code-comment, #5b6673);

@@ -1,4 +1,4 @@
-import { highlightLines } from "./highlight";
+import { renderSource } from "./source";
 import { gitBucket, type ViewerHost } from "./host";
 import {
   DiagramCanvas,
@@ -213,7 +213,7 @@ class InterlisViewer extends HTMLElement {
             "</a></li>",
         )
         .join("") +
-      "</ul></div>" +
+      '</ul><button type="button" class="btn btn-default ili-source-copy" aria-live="polite" hidden></button></div>' +
       '<div class="ili-error alert alert-danger" role="alert" hidden></div>' +
       '<div class="ili-tools">' +
       btn("tree", t("tree"), "list-unordered") +
@@ -333,7 +333,8 @@ class InterlisViewer extends HTMLElement {
     });
     this.q(".ili-tools").hidden = this.q(".ili-stage").hidden =
       tab === "source";
-    this.q(".ili-source").hidden = tab !== "source";
+    this.q(".ili-source").hidden = true;
+    this.q(".ili-source-copy").hidden = true;
     this.q(".ili-view").hidden = tab !== "diagram";
     this.q(".ili-options").hidden = this.q(".ili-map").hidden =
       tab !== "diagram";
@@ -419,7 +420,7 @@ class InterlisViewer extends HTMLElement {
       this.tree();
     }
   }
-  private async source(range?: Pick<Range, "source" | "startOffset">) {
+  private async source(range?: Range) {
     const epoch = this.epoch;
     const path = range ? this.analysis?.paths[range.source] : this.path;
     if (!path) {
@@ -429,41 +430,25 @@ class InterlisViewer extends HTMLElement {
     if (!this.sources.has(path))
       this.sources.set(path, await (await this.load("source", path)).text());
     if (this.tab !== "source" || epoch !== this.epoch) return;
-    const text = this.sources.get(path)!;
-    const match = location.hash.match(/^#L(\d+)(?:-L(\d+))?$/);
-    const start = range
-      ? text.slice(0, range.startOffset).split("\n").length
-      : Number(match?.[1] || 0);
-    const end = range ? start : Number(match?.[2] || start);
-    const box = this.q(".ili-source");
-    const link =
-      path === this.path
-        ? ""
-        : esc(this.provider!.permalink(path, this.revision).href.split("#")[0]);
     this.status(path);
-    box.innerHTML =
-      "<pre>" +
-      highlightLines(text)
-        .map(
-          (line, i) =>
-            '<span id="L' +
-            (i + 1) +
-            '" class="' +
-            (i + 1 >= start && i + 1 <= end ? "ili-mark" : "") +
-            '"><a href="' +
-            link +
-            "#L" +
-            (i + 1) +
-            '">' +
-            (i + 1) +
-            "</a>" +
-            line +
-            "</span>",
-        )
-        .join("") +
-      "</pre>";
-    if (start)
-      box.querySelector(".ili-mark")?.scrollIntoView({ block: "center" });
+    this.q(".ili-source").hidden = false;
+    const line = renderSource(
+      this.q(".ili-source"),
+      this.q<HTMLButtonElement>(".ili-source-copy"),
+      this.sources.get(path)!,
+      this.provider!.permalink?.(path, this.revision),
+      path === this.path,
+      this.t,
+      range,
+    );
+    if (range && this.analysis) {
+      const index = this.analysis.diagnostics.findIndex(d => d === range);
+      if (index >= 0) {
+        const message = this.analysis.diagnostics[index].message;
+        this.q(`[data-action="diagnostic"][data-id="${index}"]`).textContent =
+          this.t("line") + " " + line + " · " + message;
+      }
+    }
   }
   private async jump(range?: Range | null) {
     if (!range || !this.analysis?.paths[range.source]) return;

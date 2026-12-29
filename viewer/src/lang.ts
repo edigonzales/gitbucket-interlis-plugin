@@ -5,6 +5,8 @@ export const labels = {
   revision: ["Compiler-Revision", "Compiler revision", "Révision du compilateur", "Revisione del compilatore"],
   versionLabel: ["Version", "Version", "Version", "Versione"],
   abstractLabel: ["Abstrakt", "Abstract", "Abstrait", "Astratto"],
+  marked: ["markiert", "selected", "sélectionnée", "selezionata"],
+  line: ["Zeile", "Line", "Ligne", "Riga"],
   source: ["Quellcode", "Source", "Source", "Sorgente"],
   diagram: ["UML-Diagramm", "UML Diagram", "Diagramme UML", "Diagramma UML"],
   catalog: ["Objektkatalog", "Object Catalogue", "Catalogue des objets", "Catalogo degli oggetti"],

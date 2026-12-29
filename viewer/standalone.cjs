@@ -244,7 +244,42 @@ const fs = require("node:fs"),
       await host.locator(".ili-source img, .ili-keyword").count(),
       0,
     );
+    assert(await host.locator(".ili-source-copy").isHidden());
+    await host.locator("#L3 a").click();
+    await host.locator("#L1 a").click({ modifiers: ["Shift"] });
+    assert.equal(new URL(page.url()).hash, "#L1-L3");
+    assert.equal(await host.locator(".ili-mark").count(), 3);
     assert.equal(await page.evaluate(() => typeof window.Prism), "undefined");
+
+    // The parent file must never acquire an imported file's line fragment.
+    await page.goto("http://127.0.0.1:" + server.address().port + "/?ili=diagram");
+    await page.evaluate(() => {
+      const v = document.createElement("interlis-viewer");
+      v.dataset.path = "main.ili";
+      v.dataset.rev = "abc123";
+      v.provider = {
+        permalink: (path, rev) => new URL("/blob/" + rev + "/" + path, location.origin),
+        load: async format => format === "source" ? new Response("!! a\r\n!! b\r\n!! c") :
+          Response.json({
+            document: null, status: "FAILED", paths: { imported: "sub/model.ili" },
+            diagnostics: [{ source: "imported", startOffset: 6, level: "ERROR", message: "Test" }],
+          }),
+      };
+      Object.defineProperty(navigator, "clipboard", { value: undefined });
+      document.body.appendChild(v);
+    });
+    await action("diagnostic");
+    await host.locator("#L2.ili-source-error").waitFor();
+    assert.equal(new URL(page.url()).hash, "#source");
+    await host.locator("#L3 a").click({ modifiers: ["Shift"] });
+    assert.equal(new URL(page.url()).hash, "#source");
+    let fallbackLink;
+    page.once("dialog", async dialog => {
+      fallbackLink = dialog.defaultValue();
+      await dialog.dismiss();
+    });
+    await host.locator(".ili-source-copy").click();
+    assert.equal(fallbackLink, new URL(page.url()).origin + "/blob/abc123/sub/model.ili#L2-L3");
     assert.deepEqual(errors, []);
     const url = require("node:url").pathToFileURL(require("node:path").resolve("../build/export.html")).href;
     for (const javaScriptEnabled of [true, false]) {

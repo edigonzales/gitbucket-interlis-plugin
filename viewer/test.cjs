@@ -500,7 +500,7 @@ const { chromium } = require("@playwright/test"),
       const codeFont = await pre.evaluate(el => getComputedStyle(el).fontFamily);
       if (base.endsWith("8080")) assert.match(codeFont, /OpenMono/);
       await page.evaluate(() => document.fonts.ready);
-      for (const row of await pre.locator(":scope > span").all()) {
+      for (const row of await pre.locator(":scope > .ili-lines > span").all()) {
         assert.deepEqual(await metrics(row), ["13px", "20px", 20]);
         const number = row.locator("a");
         assert.deepEqual(await metrics(number), ["13px", "20px", 20]);
@@ -559,7 +559,7 @@ const { chromium } = require("@playwright/test"),
         for (const style of styles)
           assert.deepEqual(style, [color, kind === "keyword" ? "700" : "400"], kind);
       }
-      const text = await code.locator("pre > span").evaluateAll((rows) =>
+      const text = await code.locator("pre > .ili-lines > span").evaluateAll((rows) =>
         rows
           .map((row) => {
             const copy = row.cloneNode(true);
