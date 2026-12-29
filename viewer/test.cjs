@@ -499,6 +499,7 @@ const { chromium } = require("@playwright/test"),
       }), ["rgb(91, 102, 115)", "1px", "12px"]);
       const codeFont = await pre.evaluate(el => getComputedStyle(el).fontFamily);
       if (base.endsWith("8080")) assert.match(codeFont, /OpenMono/);
+      await page.evaluate(() => document.fonts.ready);
       for (const row of await pre.locator(":scope > span").all()) {
         assert.deepEqual(await metrics(row), ["13px", "20px", 20]);
         const number = row.locator("a");

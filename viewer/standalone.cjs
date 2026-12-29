@@ -73,6 +73,20 @@ const fs = require("node:fs"),
       await host.locator("[data-label=Alt]").waitFor();
       assert.equal(await host.locator(".ili-head select").count(), 0);
       if (name === "local") {
+        // Hosts can supply the contract before or after viewer.css. The
+        // mounted SVG must also return to its own standalone palette.
+        const svg = host.locator("svg.sprotty-graph");
+        const paper = () => svg.evaluate(el => getComputedStyle(el).backgroundColor);
+        const fallback = await paper();
+        assert.equal(fallback, "rgb(255, 255, 255)");
+        const style = await page.addStyleTag({
+          content: "interlis-viewer { --gbm-surface: #102030; }",
+        });
+        assert.equal(await paper(), "rgb(16, 32, 48)");
+        await style.evaluate(el => document.head.prepend(el));
+        assert.equal(await paper(), "rgb(16, 32, 48)");
+        await style.evaluate(el => el.remove());
+        assert.equal(await paper(), fallback);
         const obj = host.locator(
           '[data-canonical-name="Baumkataster.Bestand.Objekt"]',
         );
