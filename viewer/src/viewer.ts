@@ -250,20 +250,18 @@ class InterlisViewer extends HTMLElement {
       this.run(this.paint());
     };
     this.resize?.disconnect();
-    // A change in host padding (e.g. switching stylesheets) must not
-    // reset an inspected viewport. Only refit on a browser width change.
-    let previous = window.innerWidth;
+    // Observe the available pane, outside the theme's variable content
+    // padding. The expanded sidebars differ by 2px between skins.
+    const pane = this.closest(".content-wrapper") ?? this;
+    let previous = pane.clientWidth;
     this.resize = new ResizeObserver(() => {
-      if (
-        !this.isFull &&
-        window.innerWidth !== previous &&
-        this.tab === "diagram" &&
-        this.canvas?.isCurrent()
-      )
+      const width = pane.clientWidth;
+      if (pane !== this && Math.abs(width - previous) <= 2) return;
+      if (width !== previous && !this.isFull && this.tab === "diagram" && this.canvas?.isCurrent())
         this.run(this.canvas.fit());
-      previous = window.innerWidth;
+      previous = width;
     });
-    this.resize.observe(this);
+    this.resize.observe(pane);
     this.run(this.show(this.tab));
   }
   private async show(tab: Tab, range?: Range) {
