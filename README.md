@@ -5,7 +5,7 @@ Open an `.ili` file in GitBucket 4.48.0 on Java 25. The first visit opens the UM
 ## Using the viewer
 
 * When the viewer is 940 px wide or narrower, open **View** for diagram attributes, types and imports. **More actions** contains Copy link, Export and Full screen in both the diagram and catalogue. Use Tab to move between controls. Escape closes the open panel and returns focus to its button. Changing the width preserves the controls and their values.
-* The catalogue stacks attribute values with translated captions in narrow columns. The export still uses its own layout.
+* Each catalogue entry starts with its available source and diagram actions. Primer shows the translated element kind next to the name. The tree retains its single-letter markers. Each table keeps its columns while they fit and stacks values with translated captions when space runs out. The export still uses its own layout.
 
 * In UML Diagram and Object Catalogue, open the model tree to see the element type in a circle. Hover over the letter for its full name. Search by name or full path. Each match shows its parent path below the name. Use × to clear the search and keep the selection.
 * Select a model or topic in the searchable tree. Select a class on the canvas or in the tree for its documentation, constraints, relationships and source. The details panel lists the superclass, subclasses and associations separately. Follow a target to inspect it, use Source or Object Catalogue for the selected element, or close the panel with the circled ×. Narrow views stack the panels automatically.

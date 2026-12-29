@@ -897,9 +897,26 @@ interlis-viewer .ili-catalog [data-kind="MODEL"] h2 {
 interlis-viewer .ili-catalog [data-kind="TOPIC"] h2 {
   font-size: 20px;
 }
+interlis-viewer .ili-kind-name {
+  display: none;
+}
+interlis-viewer .ili-catalog-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 4px 16px;
+  margin-bottom: 12px;
+}
+interlis-viewer .ili-catalog-head .ili-detail-head {
+  margin: 0;
+  min-width: 0;
+  max-width: 100%;
+}
 interlis-viewer .ili-catalog .ili-detail-links {
   border: 0;
   padding: 0;
+  margin: 0;
 }
 interlis-viewer .ili-catalog .ili-ref {
   display: inline;
@@ -1051,40 +1068,56 @@ interlis-viewer .ili-revision {
     padding: 5px 4px;
     font-size: 12px;
     white-space: normal;
-    overflow-wrap: anywhere;
   }
 }
-/* Keep headings for assistive technology and repeat their translated captions
-   inline where a fourth column or a narrow viewport would split words. */
 
-@container (max-width: 460px) {
-  interlis-viewer .ili-table .table:has(th:nth-child(4)) {
-    --ili-heading-position: absolute;
-    --ili-heading-clip: inset(50%);
-    --ili-cell-display: block;
-    --ili-label-display: inline-block;
-  }
+/* Native minimum column widths drive fitCatalogue. Keep whole identifiers,
+   headings and ranges together until the table switches to labelled rows. */
+interlis-viewer .ili-catalog .ili-table .table tr > :is(th, td) {
+  overflow-wrap: normal;
+  word-break: normal;
 }
-@container (max-width: 280px) {
-  interlis-viewer .ili-table .table {
-    --ili-heading-position: absolute;
-    --ili-heading-clip: inset(50%);
-    --ili-cell-display: block;
-    --ili-label-display: inline-block;
-  }
+interlis-viewer .ili-catalog .ili-table .table tr > [data-column="desc"] {
+  min-width: 12em;
 }
-@container (max-width: 460px) {
-  interlis-viewer .ili-table .table thead {
-    position: var(--ili-heading-position, static);
-    clip-path: var(--ili-heading-clip, none);
-  }
-  interlis-viewer .ili-table .table tbody :is(td, th) {
-    display: var(--ili-cell-display, table-cell);
-  }
-  interlis-viewer .ili-table .table .ili-column {
-    display: var(--ili-label-display, none);
-    color: var(--gbm-text-secondary, var(--ink));
-    margin-right: 8px;
-    font-weight: 500;
-  }
+interlis-viewer .ili-catalog .ili-table.ili-stacked table.table {
+  table-layout: fixed;
+}
+interlis-viewer .ili-catalog .ili-stacked .table thead {
+  position: absolute;
+  display: block;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+interlis-viewer .ili-catalog .ili-stacked .table tbody,
+interlis-viewer .ili-catalog .ili-stacked .table tbody tr {
+  display: block;
+}
+interlis-viewer .ili-catalog .ili-stacked .table tbody tr > :is(th, td) {
+  display: block;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  width: auto;
+  padding: 1px 10px;
+  text-align: left;
+  border-bottom: 0;
+}
+interlis-viewer .ili-catalog .ili-stacked .table tbody tr > th {
+  padding-top: 7px;
+}
+interlis-viewer .ili-catalog .ili-stacked .table tbody tr > :last-child {
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--line);
+}
+interlis-viewer .ili-catalog .ili-stacked .table tbody tr > td {
+  display: grid;
+  grid-template-columns: min(34%, 88px) minmax(0, 1fr);
+  column-gap: 6px;
+}
+interlis-viewer .ili-catalog .ili-stacked .table .ili-column {
+  display: block;
+  color: var(--gbm-text-secondary, var(--ink));
+  font: 500 12px/18px var(--gbm-font-ui, system-ui, sans-serif);
 }

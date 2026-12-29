@@ -187,6 +187,10 @@ const fs = require("node:fs"),
         const longTable = box.locator('[data-name="Baumkataster.Bestand.Test0"]');
         assert.equal(await longTable.locator("tbody tr").count(), 100);
         assert.equal(await longTable.locator("thead th").count(), 4);
+        const wrapper = longTable.locator(".ili-table");
+        assert.equal(await wrapper.evaluate(el => el.classList.contains("ili-stacked")), width < 400);
+        assert(await wrapper.evaluate(el => el.scrollWidth <= el.clientWidth));
+        assert.equal(await longTable.locator(".ili-column").first().isVisible(), width < 400);
         await box.evaluate(el => el.scrollTop = el.scrollHeight);
         await host.locator('.ili-results [aria-pressed=true][data-id="Archiv.Historie.Alt"]').waitFor();
         assert(await active.evaluate(el => {

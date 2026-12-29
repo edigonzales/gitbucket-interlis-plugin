@@ -87,10 +87,10 @@ export function renderCatalogue(
     const types = roles || all.some(m => m.type || m.references.length);
     const heading = roles ? "roles" : all.every(m => m.kind === "PARAMETER")
       ? "parameters" : all.every(m => m.kind === "ENUM_ELEMENT") ? "values" : "attrs";
-    const columns = [t("name")];
-    if (types) columns.push(t(roles ? "target" : "type"));
-    if (counts) columns.push(t("count"));
-    if (descriptions) columns.push(t("desc"));
+    const columns: ("name" | "target" | "type" | "count" | "desc")[] = ["name"];
+    if (types) columns.push(roles ? "target" : "type");
+    if (counts) columns.push("count");
+    if (descriptions) columns.push("desc");
     function type(m: Member) {
       if (roles && m.references.length) {
         const qualifier = m.type.split(" ")[0];
@@ -111,12 +111,12 @@ export function renderCatalogue(
       }
       return html + esc(text);
     }
-    const cell = (label: string, value: string) =>
-      `<td><span class="ili-column" aria-hidden="true">${esc(label)}</span>${value}</td>`;
-    const row = (m: Member) => '<tr><th scope="row">' + esc(m.name) + "</th>" +
-      (types ? cell(t(roles ? "target" : "type"), type(m)) : "") +
-      (counts ? cell(t("count"), esc(m.cardinality)) : "") +
-      (descriptions ? cell(t("desc"), esc(m.description)) : "") + "</tr>";
+    const row = (m: Member) => "<tr>" + columns.map(column => {
+      if (column === "name") return `<th scope="row">${esc(m.name)}</th>`;
+      const value = column === "count" ? esc(m.cardinality)
+        : column === "desc" ? esc(m.description) : type(m);
+      return `<td data-column="${column}"><span class="ili-column" aria-hidden="true">${esc(t(column))}</span><span>${value}</span></td>`;
+    }).join("") + "</tr>";
     const groups = new Map<string, Member[]>();
     for (const m of inherited) {
       const origin = m.origin || s.base;
@@ -124,7 +124,7 @@ export function renderCatalogue(
       groups.get(origin)!.push(m);
     }
     return `<h4>${t(heading)}</h4><div class="ili-table"><table class="table"><thead><tr>` +
-      columns.map(c => `<th scope="col">${c}</th>`).join("") + "</tr></thead>" +
+      columns.map(c => `<th scope="col" data-column="${c}">${esc(t(c))}</th>`).join("") + "</tr></thead>" +
       (own.length ? "<tbody>" + own.map(row).join("") + "</tbody>" : "") +
       [...groups].map(([origin, members]) =>
         `<tbody><tr><th scope="rowgroup" colspan="${columns.length}">` +
@@ -153,15 +153,26 @@ export function renderCatalogue(
       row(t(associations.length > 1 ? "associations" : "association"), associations) +
       row(t("usedBy"), refs(uses)) + row(t("contents"), refs(children));
     return `<section data-name="${esc(s.name)}" data-kind="${esc(s.kind)}">` +
-      `<div class="ili-detail-head">` +
+      `<div class="ili-catalog-head"><div class="ili-detail-head">` +
       (type ? `<span class="ili-kind" aria-hidden="true" title="${esc(type.title)}">${type.glyph}</span>` : "") +
       `<div><h2 tabindex="-1" aria-level="${level}" aria-description="${esc(type?.title || s.kind)}">${esc(short(s.name))}</h2>` +
+      (type ? `<span class="ili-kind-name" aria-hidden="true">${esc(type.title)}</span>` : "") +
       (path ? `<small>${esc(path)}</small>` : "") + "</div></div>" +
+      (actions ? `<div class="ili-detail-links">${actions}</div>` : "") + "</div>" +
       (s.description ? `<p>${esc(s.description)}</p>` : "") +
       (s.type ? `<code>${esc(s.type)}</code>` : "") +
       (info ? `<dl class="ili-relations">${info}</dl>` : "") +
       table(s, false) + table(s, true) +
-      (s.constraints.length ? `<h4>${t("conditions")}</h4><code>${s.constraints.map(esc).join("<br>")}</code>` : "") +
-      (actions ? `<div class="ili-detail-links">${actions}</div>` : "") + "</section>";
+      (s.constraints.length ? `<h4>${t("conditions")}</h4><code class="ili-constraints">${s.constraints.map(esc).join("<br>")}</code>` : "") +
+      "</section>";
   }).join("");
+}
+
+// Let native table layout measure the actual localized content. Batch the
+// writes and reads so a large catalogue only needs one measurement pass.
+export function fitCatalogue(box: HTMLElement) {
+  const tables = [...box.querySelectorAll<HTMLElement>(".ili-table")];
+  for (const table of tables) table.classList.remove("ili-stacked");
+  const narrow = tables.filter(table => table.scrollWidth > table.clientWidth);
+  for (const table of narrow) table.classList.add("ili-stacked");
 }

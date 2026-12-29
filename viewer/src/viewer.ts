@@ -20,7 +20,7 @@ import {
 } from "./ui";
 import { exportDialog } from "./download";
 
-import { renderCatalogue, type Section } from "./catalog";
+import { fitCatalogue, renderCatalogue, type Section } from "./catalog";
 
 type Analysis = {
   document: Diagram | null;
@@ -298,7 +298,13 @@ class InterlisViewer extends HTMLElement {
     // padding. The expanded sidebars differ by 2px between skins.
     const pane = this.closest(".content-wrapper") ?? this;
     let previous = pane.clientWidth;
+    const catalogue = this.q(".ili-catalog");
+    let catalogueWidth = 0;
     this.resize = new ResizeObserver(() => {
+      if (this.tab === "catalog" && catalogue.clientWidth !== catalogueWidth) {
+        catalogueWidth = catalogue.clientWidth;
+        if (catalogueWidth) fitCatalogue(catalogue);
+      }
       const width = pane.clientWidth;
       const toggle = tools.querySelector<HTMLElement>('.ili-toggle[aria-expanded="true"]');
       if (toggle && !toggle.offsetWidth) this.closeTools();
@@ -307,6 +313,7 @@ class InterlisViewer extends HTMLElement {
         this.run(this.canvas.fit());
       previous = width;
     });
+    this.resize.observe(catalogue);
     this.resize.observe(pane);
     if (pane !== this) this.resize.observe(this);
     this.run(this.show(this.tab));
@@ -817,6 +824,7 @@ class InterlisViewer extends HTMLElement {
       for (const section of box.querySelectorAll<HTMLElement>("section[data-name]"))
         this.entries.set(section.dataset.name!, section);
     }
+    fitCatalogue(box);
     const target = destination || this.sections[0]?.name;
     if (!this.entries.has(target)) {
       this.q(".ili-error").textContent = this.t("missing");
